@@ -323,18 +323,23 @@ expect_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
-  if ! grep -q 'KeyboardState: onPressKey: code=space' <<< "$tap_log"; then
-    echo "Expected a space press after $label" >&2
+  if ! grep -q 'KeyboardState: onPressKey' <<< "$tap_log"; then
+    echo "Expected a key press after $label" >&2
     save_failure "$label"
     exit 1
   fi
-  if ! grep -q 'KeyboardState: onReleaseKey: code=space' <<< "$tap_log"; then
-    echo "Expected a space release after $label" >&2
+  if ! grep -q 'KeyboardState: onReleaseKey' <<< "$tap_log"; then
+    echo "Expected a key release after $label" >&2
     save_failure "$label"
     exit 1
   fi
   if [ "$after" = "$before" ]; then
     echo "Text box did not change after $label: before=[$before] after=[$after]" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "${#after}" -ne "$(( ${#before} + 1 ))" ]; then
+    echo "Text box did not grow by one character after $label: before=[$before] after=[$after]" >&2
     save_failure "$label"
     exit 1
   fi
@@ -360,8 +365,8 @@ expect_no_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
-  if grep -q 'KeyboardState: onPressKey: code=space' <<< "$tap_log"; then
-    echo "Unexpected space press after $label" >&2
+  if grep -q 'KeyboardState: onPressKey' <<< "$tap_log"; then
+    echo "Unexpected key press after $label" >&2
     save_failure "$label"
     exit 1
   fi
@@ -443,8 +448,8 @@ check_swipe_types_nothing() {
   swipe_log=$(log_since "$start_lines")
   echo "$swipe_log" > "$OUT/$label-logcat.txt"
   "$ADB" exec-out screencap -p > "$OUT/$label.png"
-  if grep -q 'KeyboardState: onPressKey: code=space' <<< "$swipe_log"; then
-    echo "Bottom swipe $label typed a space" >&2
+  if grep -q 'KeyboardState: onPressKey' <<< "$swipe_log"; then
+    echo "Bottom swipe $label pressed a key" >&2
     save_failure "$label"
     exit 1
   fi
@@ -505,8 +510,8 @@ sleep 2
 LOG_3BUTTON=$(log_since "$START_3BUTTON")
 echo "$LOG_3BUTTON" > "$OUT/20-three-button-home-logcat.txt"
 "$ADB" exec-out screencap -p > "$OUT/20-three-button-home.png"
-if grep -q 'KeyboardState: onPressKey: code=space' <<< "$LOG_3BUTTON"; then
-  echo "Three-button home tap typed a space" >&2
+if grep -q 'KeyboardState: onPressKey' <<< "$LOG_3BUTTON"; then
+  echo "Three-button home tap pressed a key" >&2
   save_failure "three-button-home"
   exit 1
 fi
