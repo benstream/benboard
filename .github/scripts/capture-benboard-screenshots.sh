@@ -444,6 +444,34 @@ sleep 5
 mark_step "02-first-open-5s"
 "$ADB" exec-out screencap -p > "$OUT/02-first-open-5s.png"
 
+# Diagnostic: tap the space bar as a control, then tap the middle of the system strip under it.
+clear_text_box
+"$ADB" shell input tap 720 3028
+sleep 1
+STRIP_CONTROL=$(read_text_box)
+clear_text_box
+STRIP_BEFORE=$(read_text_box)
+mark_step "strip-tap-before"
+"$ADB" exec-out screencap -p > "$OUT/strip-tap-before.png"
+STRIP_LOG_START=$(log_line_count)
+"$ADB" shell input tap 720 3080
+sleep 1
+STRIP_AFTER=$(read_text_box)
+STRIP_LOG=$(log_since "$STRIP_LOG_START")
+mark_step "strip-tap-after"
+"$ADB" exec-out screencap -p > "$OUT/strip-tap-after.png"
+"$ADB" shell dumpsys window windows > "$OUT/strip-tap-windows.txt" 2>&1 || true
+"$ADB" shell dumpsys input_method > "$OUT/strip-tap-input_method.txt" 2>&1 || true
+{
+  echo "space bar control tap at 720,3028: [$STRIP_CONTROL]"
+  echo "strip tap at 720,3080"
+  echo "before=[$STRIP_BEFORE]"
+  echo "after=[$STRIP_AFTER]"
+  echo "--- logcat since strip tap ---"
+  echo "$STRIP_LOG"
+} > "$OUT/strip-tap.txt"
+clear_text_box
+
 # The empty box starts with automatic shift, so name that state first.
 mark_step "03-first-open-auto-shift"
 "$ADB" exec-out screencap -p > "$OUT/03-first-open-auto-shift.png"
