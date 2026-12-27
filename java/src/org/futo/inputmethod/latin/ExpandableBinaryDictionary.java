@@ -37,6 +37,7 @@ import org.futo.inputmethod.latin.utils.WordInputEventForPersonalization;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -396,6 +397,62 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         });
     }
 
+    public static final class NgramCountAdjustment {
+        public final String[] words;
+        public final int delta;
+
+        public NgramCountAdjustment(final String[] words, final int delta) {
+            this.words = words;
+            this.delta = delta;
+        }
+
+        public String getTargetWord() {
+            return words[words.length - 1];
+        }
+
+        public NgramContext buildContext() {
+            final int prevCount = words.length - 1;
+            if (prevCount <= 0) {
+                return NgramContext.EMPTY_PREV_WORDS_INFO;
+            }
+            final NgramContext.WordInfo[] prevWords = new NgramContext.WordInfo[prevCount];
+            for (int i = 0; i < prevCount; i++) {
+                prevWords[i] = new NgramContext.WordInfo(words[prevCount - 1 - i]);
+            }
+            return new NgramContext(prevWords);
+        }
+    }
+
+    /**
+     * Adds each adjustment's delta to one entry's count only. Returns which adjustments were
+     * applied. The dictionary must already be loaded (call waitAllTasksForTests() first).
+     */
+    public boolean[] adjustNgramEntryCounts(@Nonnull final List<NgramCountAdjustment> adjustments,
+            final int timestamp) {
+        reloadDictionaryIfRequired();
+        final boolean[] applied = new boolean[adjustments.size()];
+        mLock.writeLock().lock();
+        try {
+            final BinaryDictionary binaryDictionary = getBinaryDictionary();
+            if (binaryDictionary == null) {
+                return applied;
+            }
+            runGCIfRequiredLocked(true /* mindsBlockByGC */);
+            for (int i = 0; i < adjustments.size(); i++) {
+                final NgramCountAdjustment adjustment = adjustments.get(i);
+                if (adjustment.words.length == 0) {
+                    continue;
+                }
+                applied[i] = binaryDictionary.adjustNgramEntryCount(
+                        adjustment.buildContext(), adjustment.getTargetWord(),
+                        adjustment.delta, timestamp);
+            }
+            return applied;
+        } finally {
+            mLock.writeLock().unlock();
+        }
+    }
+
     /**
      * Used by Sketch.
      * {@see https://cs.corp.google.com/#android/vendor/unbundled_google/packages/LatinIMEGoogle/tools/sketch/ime-simulator/src/org/futo/inputmethod/sketch/imesimulator/ImeSimulator.java&q=updateEntriesForInputEventsCallback&l=286}
@@ -528,6 +585,29 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
     protected boolean isInDictionaryLocked(final String word) {
         if (mBinaryDictionary == null) return false;
         return mBinaryDictionary.isInDictionary(word);
+    }
+
+    @Override
+    public int getFrequency(final String word) {
+        reloadDictionaryIfRequired();
+        boolean lockAcquired = false;
+        try {
+            lockAcquired = mLock.readLock().tryLock(
+                    TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS, TimeUnit.MILLISECONDS);
+            if (lockAcquired) {
+                if (mBinaryDictionary == null) {
+                    return NOT_A_PROBABILITY;
+                }
+                return mBinaryDictionary.getFrequency(word);
+            }
+        } catch (final InterruptedException e) {
+            Log.e(TAG, "Interrupted tryLock() in getFrequency().", e);
+        } finally {
+            if (lockAcquired) {
+                mLock.readLock().unlock();
+            }
+        }
+        return NOT_A_PROBABILITY;
     }
 
     @Override

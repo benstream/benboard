@@ -162,6 +162,13 @@ bool Dictionary::updateEntriesForWordWithNgramContext(const NgramContext *const 
             codePoints, isValidWord, historicalInfo);
 }
 
+bool Dictionary::adjustNgramEntryCount(const NgramContext *const ngramContext,
+        const CodePointArrayView codePoints, const int delta, const int timestamp) {
+    TimeKeeper::setCurrentTime();
+    return mDictionaryStructureWithBufferPolicy->adjustNgramEntryCount(ngramContext, codePoints,
+            delta, timestamp);
+}
+
 bool Dictionary::flush(const char *const filePath) {
     TimeKeeper::setCurrentTime();
     return mDictionaryStructureWithBufferPolicy->flush(filePath);

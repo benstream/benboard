@@ -1,6 +1,7 @@
 package org.futo.inputmethod.latin.uix
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
 import android.os.Bundle
@@ -90,6 +91,8 @@ import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.Locale
 
+
+const val EXTRA_IMPORT_URIS = "org.futo.inputmethod.latin.uix.IMPORT_URIS"
 
 data class InputLanguage(
     val tag: String,
@@ -642,45 +645,62 @@ sealed class ItemBeingImported {
     data class SettingsBackup(val v: SettingsExporter.CfgFileMetadata) : ItemBeingImported()
     data class UserDictFile(val v: DetectedUserDictFile) : ItemBeingImported()
     data class CustomTheme(val v: ZipThemes.ThemeMetadataResult) : ItemBeingImported()
-    data class WordList(val state: SwiftKeyWordListImportState) : ItemBeingImported()
+    data class WordList(val state: SwiftKeyImportState) : ItemBeingImported()
 }
 
-sealed class SwiftKeyWordListImportState {
-    object Loading : SwiftKeyWordListImportState()
-    data class UnsupportedTypingModel(val fileName: String?) : SwiftKeyWordListImportState()
-    data class Failed(val fileName: String?, val error: SwiftKeyWordListError) : SwiftKeyWordListImportState()
+sealed class SwiftKeyImportState {
+    object Loading : SwiftKeyImportState()
+    data class Failed(val fileName: String?, val error: SwiftKeyImportError) : SwiftKeyImportState()
     data class Ready(
-        val fileName: String?,
+        val fileNames: List<String>,
         val targetLocale: String,
         val targetLocaleName: String,
-        val parse: SwiftKeyWordListParseResult,
-        val plan: SwiftKeyImportPlan
-    ) : SwiftKeyWordListImportState()
+        val wordPlan: SwiftKeyImportPlan,
+        val phrasePlan: SwiftKeyPhraseImportPlan,
+        val wordParse: SwiftKeyWordListParseResult?,
+        val modelParse: SwiftKeyLanguageModelParseResult?,
+        val skippedFiles: List<String>,
+        val hasVocabularyFile: Boolean,
+        val hasModelFile: Boolean
+    ) : SwiftKeyImportState()
     data class Importing(
-        val fileName: String?,
         val targetLocale: String,
         val targetLocaleName: String,
-        val total: Int,
-        val done: Int
-    ) : SwiftKeyWordListImportState()
+        val phase: SwiftKeyImportPhase,
+        val done: Int,
+        val total: Int
+    ) : SwiftKeyImportState()
     data class Done(
-        val fileName: String?,
         val targetLocale: String,
         val targetLocaleName: String,
-        val added: Int,
-        val failed: Int,
-        val alreadyPresent: Int,
-        val skipped: Int,
-        val parse: SwiftKeyWordListParseResult
-    ) : SwiftKeyWordListImportState()
-    data class Undone(val removed: Int) : SwiftKeyWordListImportState()
+        val wordsAdded: Int,
+        val wordsFailed: Int,
+        val phrasesAdded: Int,
+        val phrasesFailed: Int,
+        val alreadyPresentWords: Int,
+        val alreadyImportedPhrases: Int,
+        val skippedWords: Int,
+        val skippedPhrases: Int,
+        val starterWordsLeftOut: Int,
+        val leftOutPhrases: Int
+    ) : SwiftKeyImportState()
+    data class Undone(val removedWords: Int, val removedPhrases: Int) : SwiftKeyImportState()
 }
 
-private data class WordImportInsertResult(val added: Int, val failed: Int)
+enum class SwiftKeyImportError {
+    FileTooLarge,
+    TooManyWords,
+    TooManyEntries,
+    DamagedModel,
+    OldModel,
+    NotText,
+    NotUsable,
+    ReadFailed
+}
 
 @Composable
-fun SwiftKeyWordListImportScreen(
-    state: SwiftKeyWordListImportState,
+fun SwiftKeyImportScreen(
+    state: SwiftKeyImportState,
     onConfirm: () -> Unit,
     onUndo: () -> Unit,
     onClose: () -> Unit
@@ -692,7 +712,7 @@ fun SwiftKeyWordListImportScreen(
             painter = painterResource(id = R.drawable.file_text)
         )
         when (state) {
-            is SwiftKeyWordListImportState.Loading -> {
+            is SwiftKeyImportState.Loading -> {
                 Box(modifier = Modifier
                     .fillMaxWidth()
                     .padding(32.dp)) {
@@ -706,30 +726,28 @@ fun SwiftKeyWordListImportScreen(
                         .padding(16.dp, 8.dp)
                 )
             }
-            is SwiftKeyWordListImportState.UnsupportedTypingModel -> {
-                Text(
-                    stringResource(R.string.swiftkey_import_typing_model),
-                    modifier = Modifier.padding(16.dp, 8.dp)
-                )
-                NavigationItem(
-                    title = stringResource(R.string.swiftkey_import_close_button),
-                    style = NavigationItemStyle.MiscNoArrow,
-                    navigate = { onClose() }
-                )
-            }
-            is SwiftKeyWordListImportState.Failed -> {
+            is SwiftKeyImportState.Failed -> {
                 val message = when (state.error) {
-                    SwiftKeyWordListError.FileTooLarge -> stringResource(
+                    SwiftKeyImportError.FileTooLarge -> stringResource(
                         R.string.swiftkey_import_too_large,
                         (MAX_SWIFTKEY_FILE_BYTES / (1024 * 1024)).toInt()
                     )
-                    SwiftKeyWordListError.TooManyWords -> stringResource(
+                    SwiftKeyImportError.TooManyWords -> stringResource(
                         R.string.swiftkey_import_too_many,
                         MAX_SWIFTKEY_WORDS
                     )
-                    SwiftKeyWordListError.TypingModelNotSupported -> stringResource(R.string.swiftkey_import_typing_model)
-                    SwiftKeyWordListError.NotText -> stringResource(R.string.swiftkey_import_not_text)
-                    SwiftKeyWordListError.ReadFailed -> stringResource(R.string.swiftkey_import_read_failed)
+                    SwiftKeyImportError.TooManyEntries -> stringResource(R.string.swiftkey_import_too_many_entries)
+                    SwiftKeyImportError.DamagedModel -> stringResource(R.string.swiftkey_import_damaged_model)
+                    SwiftKeyImportError.OldModel -> stringResource(R.string.swiftkey_import_old_model)
+                    SwiftKeyImportError.NotText -> stringResource(R.string.swiftkey_import_not_text)
+                    SwiftKeyImportError.NotUsable -> stringResource(R.string.swiftkey_import_not_usable)
+                    SwiftKeyImportError.ReadFailed -> stringResource(R.string.swiftkey_import_read_failed)
+                }
+                state.fileName?.let {
+                    Text(
+                        stringResource(R.string.resource_importer_file_info, it),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
                 }
                 Text(message, modifier = Modifier.padding(16.dp, 8.dp))
                 NavigationItem(
@@ -738,34 +756,105 @@ fun SwiftKeyWordListImportScreen(
                     navigate = { onClose() }
                 )
             }
-            is SwiftKeyWordListImportState.Ready -> {
-                state.fileName?.let {
+            is SwiftKeyImportState.Ready -> {
+                state.fileNames.forEach { fileName ->
                     Text(
-                        stringResource(R.string.resource_importer_file_info, it),
+                        stringResource(R.string.resource_importer_file_info, fileName),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                val found = state.parse.words.size
-                Text(
-                    pluralStringResource(R.plurals.swiftkey_import_words_found, found, found),
-                    modifier = Modifier.padding(16.dp, 8.dp)
-                )
-                if (state.plan.alreadyPresent > 0) {
+                state.wordParse?.let { parse ->
+                    val found = parse.words.size
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_words_found, found, found),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                    if (parse.skipped > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.swiftkey_import_lines_skipped, parse.skipped, parse.skipped),
+                            modifier = Modifier.padding(16.dp, 8.dp)
+                        )
+                    }
+                }
+                if (state.hasModelFile) {
+                    val wordsFound = state.phrasePlan.learnedWordsFound
+                    val phrasesFound = state.phrasePlan.phrasesFound
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_model_words_found, wordsFound, wordsFound),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_model_phrases_found, phrasesFound, phrasesFound),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                    if (state.phrasePlan.starterWordsLeftOut > 0) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.swiftkey_import_starter_left_out,
+                                state.phrasePlan.starterWordsLeftOut,
+                                state.phrasePlan.starterWordsLeftOut
+                            ),
+                            modifier = Modifier.padding(16.dp, 8.dp)
+                        )
+                    }
+                    if (state.phrasePlan.skippedTerms > 0) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.swiftkey_import_terms_skipped,
+                                state.phrasePlan.skippedTerms,
+                                state.phrasePlan.skippedTerms
+                            ),
+                            modifier = Modifier.padding(16.dp, 8.dp)
+                        )
+                    }
+                    if (state.phrasePlan.skippedPhrases > 0) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.swiftkey_import_phrases_skipped,
+                                state.phrasePlan.skippedPhrases,
+                                state.phrasePlan.skippedPhrases
+                            ),
+                            modifier = Modifier.padding(16.dp, 8.dp)
+                        )
+                    }
+                    if (state.phrasePlan.leftOutPhrases > 0) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.swiftkey_import_phrases_left_out,
+                                state.phrasePlan.leftOutPhrases,
+                                state.phrasePlan.leftOutPhrases
+                            ),
+                            modifier = Modifier.padding(16.dp, 8.dp)
+                        )
+                    }
+                }
+                if (state.wordPlan.alreadyPresent > 0) {
                     Text(
                         pluralStringResource(
                             R.plurals.swiftkey_import_words_already,
-                            state.plan.alreadyPresent,
-                            state.plan.alreadyPresent
+                            state.wordPlan.alreadyPresent,
+                            state.wordPlan.alreadyPresent
                         ),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                if (state.parse.skipped > 0) {
+                if (state.phrasePlan.alreadyImportedPhrases > 0) {
                     Text(
                         pluralStringResource(
-                            R.plurals.swiftkey_import_lines_skipped,
-                            state.parse.skipped,
-                            state.parse.skipped
+                            R.plurals.swiftkey_import_phrases_already,
+                            state.phrasePlan.alreadyImportedPhrases,
+                            state.phrasePlan.alreadyImportedPhrases
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.skippedFiles.isNotEmpty()) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_files_skipped,
+                            state.skippedFiles.size,
+                            state.skippedFiles.size,
+                            state.skippedFiles.joinToString(", ")
                         ),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
@@ -774,23 +863,44 @@ fun SwiftKeyWordListImportScreen(
                     stringResource(R.string.swiftkey_import_language, state.targetLocaleName),
                     modifier = Modifier.padding(16.dp, 8.dp)
                 )
-                if (found == 0) {
+                if (state.hasVocabularyFile && !state.hasModelFile) {
+                    Text(
+                        stringResource(R.string.swiftkey_import_hint_model),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.hasModelFile && !state.hasVocabularyFile) {
+                    Text(
+                        stringResource(R.string.swiftkey_import_hint_vocabulary),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                val wordsToAdd = state.wordPlan.toAdd.size
+                val phrasesToAdd = state.phrasePlan.phrases.count { !it.context }
+                val foundAnything = (state.wordParse?.words?.isNotEmpty() == true) ||
+                    (state.hasModelFile && (state.phrasePlan.learnedWordsFound > 0 || state.phrasePlan.phrasesFound > 0))
+                if (!foundAnything) {
                     Text(
                         stringResource(R.string.swiftkey_import_no_words),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
-                } else if (state.plan.toAdd.isEmpty()) {
+                } else if (wordsToAdd == 0 && phrasesToAdd == 0) {
                     Text(
                         stringResource(R.string.swiftkey_import_nothing_new),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 } else {
+                    val label = when {
+                        wordsToAdd > 0 && phrasesToAdd > 0 -> {
+                            val wordsText = pluralStringResource(R.plurals.swiftkey_import_word_count, wordsToAdd, wordsToAdd)
+                            val phrasesText = pluralStringResource(R.plurals.swiftkey_import_phrase_count, phrasesToAdd, phrasesToAdd)
+                            stringResource(R.string.swiftkey_import_add_both, wordsText, phrasesText)
+                        }
+                        wordsToAdd > 0 -> pluralStringResource(R.plurals.swiftkey_import_add_words, wordsToAdd, wordsToAdd)
+                        else -> pluralStringResource(R.plurals.swiftkey_import_add_phrases, phrasesToAdd, phrasesToAdd)
+                    }
                     NavigationItem(
-                        title = pluralStringResource(
-                            R.plurals.swiftkey_import_add_words,
-                            state.plan.toAdd.size,
-                            state.plan.toAdd.size
-                        ),
+                        title = label,
                         style = NavigationItemStyle.MiscNoArrow,
                         navigate = { onConfirm() }
                     )
@@ -801,48 +911,106 @@ fun SwiftKeyWordListImportScreen(
                     navigate = { onClose() }
                 )
             }
-            is SwiftKeyWordListImportState.Importing -> {
+            is SwiftKeyImportState.Importing -> {
                 Box(modifier = Modifier
                     .fillMaxWidth()
                     .padding(32.dp)) {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
+                val text = when (state.phase) {
+                    SwiftKeyImportPhase.Words -> stringResource(R.string.swiftkey_import_importing, state.done, state.total)
+                    SwiftKeyImportPhase.Phrases -> stringResource(R.string.swiftkey_import_importing_phrases, state.done, state.total)
+                }
                 Text(
-                    stringResource(R.string.swiftkey_import_importing, state.done, state.total),
+                    text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp, 8.dp)
                 )
             }
-            is SwiftKeyWordListImportState.Done -> {
-                Text(
-                    pluralStringResource(R.plurals.swiftkey_import_words_added, state.added, state.added),
-                    modifier = Modifier.padding(16.dp, 8.dp)
-                )
-                if (state.alreadyPresent > 0) {
+            is SwiftKeyImportState.Done -> {
+                if (state.wordsAdded > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_words_added, state.wordsAdded, state.wordsAdded),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.phrasesAdded > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_phrases_added, state.phrasesAdded, state.phrasesAdded),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.alreadyPresentWords > 0) {
                     Text(
                         pluralStringResource(
                             R.plurals.swiftkey_import_words_already,
-                            state.alreadyPresent,
-                            state.alreadyPresent
+                            state.alreadyPresentWords,
+                            state.alreadyPresentWords
                         ),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                if (state.skipped > 0) {
+                if (state.alreadyImportedPhrases > 0) {
                     Text(
                         pluralStringResource(
-                            R.plurals.swiftkey_import_lines_skipped,
-                            state.skipped,
-                            state.skipped
+                            R.plurals.swiftkey_import_phrases_already,
+                            state.alreadyImportedPhrases,
+                            state.alreadyImportedPhrases
                         ),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                if (state.failed > 0) {
+                if (state.skippedWords > 0) {
                     Text(
-                        pluralStringResource(R.plurals.swiftkey_import_words_failed, state.failed, state.failed),
+                        pluralStringResource(R.plurals.swiftkey_import_lines_skipped, state.skippedWords, state.skippedWords),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.skippedPhrases > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_phrases_skipped,
+                            state.skippedPhrases,
+                            state.skippedPhrases
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.starterWordsLeftOut > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_starter_left_out,
+                            state.starterWordsLeftOut,
+                            state.starterWordsLeftOut
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.leftOutPhrases > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_phrases_left_out,
+                            state.leftOutPhrases,
+                            state.leftOutPhrases
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.wordsFailed > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.swiftkey_import_words_failed, state.wordsFailed, state.wordsFailed),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.phrasesFailed > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_phrases_failed,
+                            state.phrasesFailed,
+                            state.phrasesFailed
+                        ),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
@@ -857,11 +1025,33 @@ fun SwiftKeyWordListImportScreen(
                     navigate = { onClose() }
                 )
             }
-            is SwiftKeyWordListImportState.Undone -> {
-                Text(
-                    pluralStringResource(R.plurals.swiftkey_import_words_removed, state.removed, state.removed),
-                    modifier = Modifier.padding(16.dp, 8.dp)
-                )
+            is SwiftKeyImportState.Undone -> {
+                if (state.removedWords > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_words_removed,
+                            state.removedWords,
+                            state.removedWords
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.removedPhrases > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_phrases_removed,
+                            state.removedPhrases,
+                            state.removedPhrases
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
+                if (state.removedWords == 0 && state.removedPhrases == 0) {
+                    Text(
+                        stringResource(R.string.swiftkey_import_nothing_removed),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
                 NavigationItem(
                     title = stringResource(R.string.swiftkey_import_done_button),
                     style = NavigationItemStyle.MiscNoArrow,
@@ -896,6 +1086,7 @@ class ImportResourceActivity : ComponentActivity() {
     private val themeOption: MutableState<ThemeOption?> = mutableStateOf(null)
     private val itemBeingImported: MutableState<ItemBeingImported?> = mutableStateOf(null)
     private var uri: Uri? = null
+    private var uris: List<Uri> = emptyList()
 
     private fun normalizeFilename(name: String) = name.replace("/", "_").replace(":", "_").replace(" ", "_")
 
@@ -1122,15 +1313,15 @@ class ImportResourceActivity : ComponentActivity() {
             )
         }
         is ItemBeingImported.WordList -> {
-            SwiftKeyWordListImportScreen(
+            SwiftKeyImportScreen(
                 state = item.state,
                 onConfirm = {
                     val current = item.state
-                    if (current is SwiftKeyWordListImportState.Ready) applyWordListImport(current)
+                    if (current is SwiftKeyImportState.Ready) applyImportedSwiftKey(current)
                 },
                 onUndo = {
                     val current = item.state
-                    if (current is SwiftKeyWordListImportState.Done) undoWordListImport(current)
+                    if (current is SwiftKeyImportState.Done) undoImportedSwiftKey(current)
                 },
                 onClose = { finish() }
             )
@@ -1170,42 +1361,33 @@ class ImportResourceActivity : ComponentActivity() {
         }
     }
 
-    private fun getInputStream(): InputStream? = try {
-        uri?.let { contentResolver.openInputStream(it) }
+    private fun getInputStream(target: Uri? = uri): InputStream? = try {
+        target?.let { contentResolver.openInputStream(it) }
     } catch(e: Exception) {
         null
     }
 
-    private fun getDisplayName(uri: Uri?): String? {
-        if (uri == null) return null
+    private fun getDisplayName(target: Uri? = uri): String? {
+        if (target == null) return null
         return try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            contentResolver.query(target, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
-            } ?: uri.lastPathSegment
+            } ?: target.lastPathSegment
         } catch (_: Exception) {
-            uri.lastPathSegment
+            target.lastPathSegment
         }
     }
 
     private fun detectWordList(input: InputStream): ItemBeingImported? {
-        val name = getDisplayName(uri)
-        if (isSwiftKeyTypingModelFileName(name)) {
-            return ItemBeingImported.WordList(
-                SwiftKeyWordListImportState.UnsupportedTypingModel(name)
-            )
-        }
         return when (SwiftKeyWordListParser.sniff(input)) {
-            SwiftKeyWordListSniff.TypingModel -> ItemBeingImported.WordList(
-                SwiftKeyWordListImportState.UnsupportedTypingModel(name)
-            )
-            SwiftKeyWordListSniff.Text -> ItemBeingImported.WordList(SwiftKeyWordListImportState.Loading)
+            SwiftKeyWordListSniff.TypingModel -> ItemBeingImported.WordList(SwiftKeyImportState.Loading)
+            SwiftKeyWordListSniff.Text -> ItemBeingImported.WordList(SwiftKeyImportState.Loading)
             SwiftKeyWordListSniff.Binary -> null
         }
     }
 
-    private fun startWordListParse() {
-        val fileName = getDisplayName(uri)
-        val uri = this.uri ?: return
+    private fun startSwiftKeyImportParse() {
+        val currentUris = uris
         lifecycleScope.launch {
             val state = withContext(Dispatchers.IO) {
                 try {
@@ -1213,91 +1395,201 @@ class ImportResourceActivity : ComponentActivity() {
                     val targetLocaleObj = Subtypes.getLocale(Subtypes.getActiveSubtype(context))
                     val targetLocale = targetLocaleObj.toString()
                     val targetLocaleName = Subtypes.getLocaleDisplayName(targetLocaleObj, resources.configuration.locale)
-                    val parsed = SwiftKeyWordListParser.parse({
-                        contentResolver.openInputStream(uri) ?: throw IOException("Could not open file")
-                    })
-                    val error = parsed.error
-                    if (error != null) {
-                        if (error == SwiftKeyWordListError.TypingModelNotSupported) {
-                            SwiftKeyWordListImportState.UnsupportedTypingModel(fileName)
-                        } else {
-                            SwiftKeyWordListImportState.Failed(fileName, error)
+                    val fileNames = ArrayList<String>()
+                    val skippedFiles = ArrayList<String>()
+                    var wordParse: SwiftKeyWordListParseResult? = null
+                    var modelParse: SwiftKeyLanguageModelParseResult? = null
+                    var hasVocabularyFile = false
+                    var hasModelFile = false
+                    var firstError: SwiftKeyImportError? = null
+                    var firstErrorFile: String? = null
+                    for (target in currentUris) {
+                        val name = getDisplayName(target)
+                        val sniff = getInputStream(target)?.use { SwiftKeyWordListParser.sniff(it) }
+                        when (sniff) {
+                            SwiftKeyWordListSniff.Text -> {
+                                val parsed = SwiftKeyWordListParser.parse({
+                                    contentResolver.openInputStream(target) ?: throw IOException("Could not open file")
+                                })
+                                val error = parsed.error
+                                if (error != null) {
+                                    if (firstError == null) {
+                                        firstError = when (error) {
+                                            SwiftKeyWordListError.FileTooLarge -> SwiftKeyImportError.FileTooLarge
+                                            SwiftKeyWordListError.TooManyWords -> SwiftKeyImportError.TooManyWords
+                                            SwiftKeyWordListError.TypingModelNotSupported -> SwiftKeyImportError.DamagedModel
+                                            SwiftKeyWordListError.NotText -> SwiftKeyImportError.NotText
+                                            SwiftKeyWordListError.ReadFailed -> SwiftKeyImportError.ReadFailed
+                                        }
+                                        firstErrorFile = name
+                                    }
+                                } else {
+                                    wordParse = parsed
+                                    hasVocabularyFile = true
+                                    name?.let { fileNames.add(it) }
+                                }
+                            }
+                            SwiftKeyWordListSniff.TypingModel -> {
+                                val modelSniff = getInputStream(target)?.use { SwiftKeyLanguageModelParser.sniff(it) }
+                                if (modelSniff == SwiftKeyLanguageModelSniff.Flue) {
+                                    val parsed = SwiftKeyLanguageModelParser.parse({
+                                        contentResolver.openInputStream(target) ?: throw IOException("Could not open file")
+                                    })
+                                    val error = parsed.error
+                                    if (error != null) {
+                                        if (firstError == null) {
+                                            firstError = when (error) {
+                                                SwiftKeyLanguageModelError.FileTooLarge -> SwiftKeyImportError.FileTooLarge
+                                                SwiftKeyLanguageModelError.TooManyEntries -> SwiftKeyImportError.TooManyEntries
+                                                SwiftKeyLanguageModelError.Damaged -> SwiftKeyImportError.DamagedModel
+                                                SwiftKeyLanguageModelError.OldFormat -> SwiftKeyImportError.OldModel
+                                                SwiftKeyLanguageModelError.ReadFailed -> SwiftKeyImportError.ReadFailed
+                                            }
+                                            firstErrorFile = name
+                                        }
+                                    } else {
+                                        modelParse = parsed
+                                        hasModelFile = true
+                                        name?.let { fileNames.add(it) }
+                                    }
+                                } else {
+                                    if (firstError == null) {
+                                        firstError = SwiftKeyImportError.OldModel
+                                        firstErrorFile = name
+                                    }
+                                }
+                            }
+                            else -> {
+                                name?.let { skippedFiles.add(it) }
+                            }
                         }
+                    }
+                    val error = firstError
+                    if (error != null) {
+                        SwiftKeyImportState.Failed(firstErrorFile, error)
+                    } else if (!hasVocabularyFile && !hasModelFile) {
+                        SwiftKeyImportState.Failed(
+                            getDisplayName(currentUris.firstOrNull()),
+                            SwiftKeyImportError.NotUsable
+                        )
                     } else {
                         val existing = UserDictionaryIO(context).get()
-                        val plan = planSwiftKeyImport(parsed.words, existing, targetLocale)
-                        SwiftKeyWordListImportState.Ready(fileName, targetLocale, targetLocaleName, parsed, plan)
+                        val vocabularyWords = wordParse?.words ?: emptyList()
+                        val model = modelParse?.model
+                        val phrasePlan = if (model != null) {
+                            val existingRecord = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale)
+                            planSwiftKeyPhraseImport(model, existingRecord)
+                        } else {
+                            SwiftKeyPhraseImportPlan(
+                                learnedWords = emptyList(),
+                                wordCounts = emptyMap(),
+                                phrases = emptyList(),
+                                learnedWordsFound = 0,
+                                phrasesFound = 0,
+                                starterWordsLeftOut = 0,
+                                skippedTerms = 0,
+                                skippedPhrases = 0,
+                                leftOutPhrases = 0,
+                                alreadyImportedPhrases = 0,
+                                alreadyImportedWords = 0
+                            )
+                        }
+                        val allWords = vocabularyWords + phrasePlan.learnedWords
+                        val wordPlan = planSwiftKeyImport(allWords, existing, targetLocale)
+                        SwiftKeyImportState.Ready(
+                            fileNames = fileNames,
+                            targetLocale = targetLocale,
+                            targetLocaleName = targetLocaleName,
+                            wordPlan = wordPlan,
+                            phrasePlan = phrasePlan,
+                            wordParse = wordParse,
+                            modelParse = modelParse,
+                            skippedFiles = skippedFiles,
+                            hasVocabularyFile = hasVocabularyFile,
+                            hasModelFile = hasModelFile
+                        )
                     }
                 } catch (_: Exception) {
-                    SwiftKeyWordListImportState.Failed(fileName, SwiftKeyWordListError.ReadFailed)
+                    SwiftKeyImportState.Failed(null, SwiftKeyImportError.ReadFailed)
                 }
             }
             itemBeingImported.value = ItemBeingImported.WordList(state)
         }
     }
 
-    private fun applyWordListImport(state: SwiftKeyWordListImportState.Ready) {
-        val fileName = state.fileName
-        val total = state.plan.toAdd.size
+    private fun applyImportedSwiftKey(state: SwiftKeyImportState.Ready) {
+        val totalWords = state.wordPlan.toAdd.size
+        val totalPhrases = state.phrasePlan.phrases.size
+        val initialPhase = if (totalWords > 0) SwiftKeyImportPhase.Words else SwiftKeyImportPhase.Phrases
+        val initialTotal = if (totalWords > 0) totalWords else totalPhrases
         itemBeingImported.value = ItemBeingImported.WordList(
-            SwiftKeyWordListImportState.Importing(fileName, state.targetLocale, state.targetLocaleName, total, 0)
+            SwiftKeyImportState.Importing(
+                state.targetLocale,
+                state.targetLocaleName,
+                initialPhase,
+                0,
+                initialTotal
+            )
         )
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 UserDictionaryImportState.isImporting = true
                 try {
-                    val io = UserDictionaryIO(applicationContext)
-                    var added = 0
-                    var failed = 0
-                    state.plan.toAdd.forEachIndexed { index, word ->
-                        if (io.addImportedWord(word, state.targetLocale)) added++ else failed++
-                        if ((index + 1) % 50 == 0 || index == total - 1) {
-                            val progress = index + 1
-                            withContext(Dispatchers.Main) {
-                                itemBeingImported.value = ItemBeingImported.WordList(
-                                    SwiftKeyWordListImportState.Importing(
-                                        fileName,
-                                        state.targetLocale,
-                                        state.targetLocaleName,
-                                        total,
-                                        progress
-                                    )
+                    applySwiftKeyImport(
+                        context = applicationContext,
+                        targetLocale = state.targetLocale,
+                        wordsToAdd = state.wordPlan.toAdd,
+                        phrasePlan = state.phrasePlan
+                    ) { phase, done, phaseTotal ->
+                        runOnUiThread {
+                            itemBeingImported.value = ItemBeingImported.WordList(
+                                SwiftKeyImportState.Importing(
+                                    state.targetLocale,
+                                    state.targetLocaleName,
+                                    phase,
+                                    done,
+                                    phaseTotal
                                 )
-                            }
+                            )
                         }
                     }
-                    WordImportInsertResult(added, failed)
                 } catch (_: Exception) {
-                    WordImportInsertResult(0, total)
+                    SwiftKeyImportOutcome(0, totalWords, 0, totalPhrases, 0, 0)
                 } finally {
                     UserDictionaryImportState.isImporting = false
                 }
             }
             itemBeingImported.value = ItemBeingImported.WordList(
-                SwiftKeyWordListImportState.Done(
-                    fileName = fileName,
+                SwiftKeyImportState.Done(
                     targetLocale = state.targetLocale,
                     targetLocaleName = state.targetLocaleName,
-                    added = result.added,
-                    failed = result.failed,
-                    alreadyPresent = state.plan.alreadyPresent,
-                    skipped = state.parse.skipped,
-                    parse = state.parse
+                    wordsAdded = outcome.wordsAdded,
+                    wordsFailed = outcome.wordsFailed,
+                    phrasesAdded = outcome.phrasesAdded,
+                    phrasesFailed = outcome.phrasesFailed,
+                    alreadyPresentWords = state.wordPlan.alreadyPresent,
+                    alreadyImportedPhrases = state.phrasePlan.alreadyImportedPhrases,
+                    skippedWords = state.wordParse?.skipped ?: 0,
+                    skippedPhrases = state.phrasePlan.skippedPhrases,
+                    starterWordsLeftOut = state.phrasePlan.starterWordsLeftOut,
+                    leftOutPhrases = state.phrasePlan.leftOutPhrases
                 )
             )
         }
     }
 
-    private fun undoWordListImport(state: SwiftKeyWordListImportState.Done) {
+    private fun undoImportedSwiftKey(state: SwiftKeyImportState.Done) {
         lifecycleScope.launch {
-            val removed = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 try {
-                    UserDictionaryIO(applicationContext).removeImported(state.targetLocale)
+                    undoSwiftKeyImport(applicationContext, state.targetLocale, removeWords = true)
                 } catch (_: Exception) {
-                    0
+                    SwiftKeyUndoOutcome(0, 0)
                 }
             }
-            itemBeingImported.value = ItemBeingImported.WordList(SwiftKeyWordListImportState.Undone(removed))
+            itemBeingImported.value = ItemBeingImported.WordList(
+                SwiftKeyImportState.Undone(outcome.removedWords, outcome.removedPhrases)
+            )
         }
     }
 
@@ -1320,40 +1612,67 @@ class ImportResourceActivity : ComponentActivity() {
     }
 
     private fun detectItemBeingImported(): ItemBeingImported? {
-        val languageResource = getInputStream()?.use { determineFileKind(it) }
+        if (uris.size > 1) {
+            return ItemBeingImported.WordList(SwiftKeyImportState.Loading)
+        }
+        val single = uris.firstOrNull() ?: return null
+        val languageResource = getInputStream(single)?.use { determineFileKind(it) }
         if(languageResource != null && languageResource.kind != FileKind.Invalid) return ItemBeingImported.LanguageResource(languageResource)
 
-        val chineseDictionary = getInputStream()?.use { detectChineseDict(it) }
+        val chineseDictionary = getInputStream(single)?.use { detectChineseDict(it) }
         if(chineseDictionary != null) return ItemBeingImported.LanguageResource(FileKindAndInfo(
             FileKind.Dictionary, name=chineseDictionary, locale="zh", forceLocale = "zh"
         ))
 
-        val settingsBackup = getInputStream()?.use { SettingsExporter.getCfgFileMetadata(it) }
+        val settingsBackup = getInputStream(single)?.use { SettingsExporter.getCfgFileMetadata(it) }
         if(settingsBackup != null) return ItemBeingImported.SettingsBackup(settingsBackup)
 
-        val userDictFile = getInputStream()?.use { detectJapaneseUserDict(it) }
+        val userDictFile = getInputStream(single)?.use { detectJapaneseUserDict(it) }
         if(userDictFile != null) return ItemBeingImported.UserDictFile(userDictFile)
 
-        val customTheme = getInputStream()?.use { ZipThemes.getMetadata(it) }
+        val customTheme = getInputStream(single)?.use { ZipThemes.getMetadata(it) }
         if(customTheme != null) return ItemBeingImported.CustomTheme(customTheme)
 
-        val wordList = getInputStream()?.use { detectWordList(it) }
+        val wordList = getInputStream(single)?.use { detectWordList(it) }
         if(wordList != null) return wordList
 
         return null
     }
 
+    private fun extractUris(intent: Intent?): List<Uri> {
+        if (intent == null) return emptyList()
+        val extra = intent.extras?.get(EXTRA_IMPORT_URIS)
+        val fromExtra: List<String>? = when (extra) {
+            is ArrayList<*> -> extra.mapNotNull { it as? String }
+            is Array<*> -> extra.mapNotNull { it as? String }
+            else -> null
+        }
+        if (!fromExtra.isNullOrEmpty()) return fromExtra.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+        val clip = intent.clipData
+        if (clip != null && clip.itemCount > 0) {
+            val list = ArrayList<Uri>()
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { list.add(it) }
+            }
+            if (list.isNotEmpty()) return list
+        }
+        return listOfNotNull(intent.data)
+    }
+
+    private fun handleImportIntent(intent: Intent?) {
+        uris = extractUris(intent)
+        uri = uris.firstOrNull()
+        itemBeingImported.value = detectItemBeingImported()
+        val detected = itemBeingImported.value
+        if (detected is ItemBeingImported.WordList && detected.state == SwiftKeyImportState.Loading) {
+            startSwiftKeyImportParse()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        this.uri = intent?.data!!
-
-        itemBeingImported.value = detectItemBeingImported()
-
-        val detected = itemBeingImported.value
-        if (detected is ItemBeingImported.WordList && detected.state == SwiftKeyWordListImportState.Loading) {
-            startWordListParse()
-        }
+        handleImportIntent(intent)
 
         val item = itemBeingImported.value
         if(item is ItemBeingImported.CustomTheme && DevAutoAcceptThemeImport) {
@@ -1380,6 +1699,12 @@ class ImportResourceActivity : ComponentActivity() {
 
         val key = getSetting(THEME_KEY)
         this.themeOption.value = getThemeOption(this, key).orDefault(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleImportIntent(intent)
     }
 }
 

@@ -201,6 +201,11 @@ class LanguageModelDictContent {
             const HeaderPolicy *const headerPolicy,
             MutableEntryCounters *const entryCountersToUpdate);
 
+    // Adds delta to the count of one entry only (the unigram when prevWordIds is empty, or the
+    // n-gram for prevWordIds and wordId). Removes the entry when its count reaches zero.
+    bool adjustEntryCount(const WordIdArrayView prevWordIds, const int wordId, const int delta,
+            const int timestamp, MutableEntryCounters *const entryCounters);
+
  private:
     DISALLOW_COPY_AND_ASSIGN(LanguageModelDictContent);
 

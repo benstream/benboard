@@ -90,6 +90,18 @@ def wait_for(text, timeout, exact=False):
         time.sleep(1)
 
 
+def wait_for_low(text, timeout, exact=False):
+    deadline = time.time() + timeout
+    while True:
+        xml = dump()
+        matches = [n for n in parse(xml) if node_matches(n, text, exact)]
+        if matches:
+            return max(matches, key=lambda n: (bounds(n) or (0, 0, 0, 0))[1]), xml
+        if time.time() >= deadline:
+            return None, xml
+        time.sleep(1)
+
+
 def wait_for_text(text, timeout, exact=False):
     deadline = time.time() + timeout
     while True:
@@ -184,6 +196,8 @@ def main():
         node, xml = wait_for_text(text, timeout)
     elif cmd == "wait_exact":
         node, xml = wait_for(text, timeout, exact=True)
+    elif cmd == "wait_low":
+        node, xml = wait_for_low(text, timeout, exact=True)
     elif cmd == "class":
         node, xml = wait_for_class(text, timeout)
     elif cmd == "class_left":

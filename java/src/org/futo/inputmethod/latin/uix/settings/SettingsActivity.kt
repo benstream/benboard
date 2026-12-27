@@ -39,6 +39,7 @@ import org.futo.inputmethod.latin.uix.BasicThemeProvider
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider
 import org.futo.inputmethod.latin.uix.DynamicThemeProviderOwner
 import org.futo.inputmethod.latin.uix.EXPORT_SETTINGS_REQUEST
+import org.futo.inputmethod.latin.uix.EXTRA_IMPORT_URIS
 import org.futo.inputmethod.latin.uix.IMPORT_SETTINGS_REQUEST
 import org.futo.inputmethod.latin.uix.ImportResourceActivity
 import org.futo.inputmethod.latin.uix.SettingsExporter
@@ -297,13 +298,25 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
         }
 
         if(requestCode == IMPORT_RESOURCE_FILE_REQUEST || requestCode == IMPORT_SETTINGS_REQUEST) {
-            data?.data?.also { uri ->
+            val uris = ArrayList<String>()
+            data?.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i)?.uri?.let { uris.add(it.toString()) }
+                }
+            }
+            if (uris.isEmpty()) {
+                data?.data?.let { uris.add(it.toString()) }
+            }
+            if (uris.isNotEmpty()) {
                 val intent = Intent()
                 intent.setClass(this, ImportResourceActivity::class.java)
                 intent.setFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 )
-                intent.setData(uri)
+                if (uris.size == 1) {
+                    intent.setData(android.net.Uri.parse(uris[0]))
+                }
+                intent.putStringArrayListExtra(EXTRA_IMPORT_URIS, uris)
                 startActivity(intent)
             }
         } else if(requestCode == EXPORT_GGUF_MODEL_REQUEST && fileBeingSaved != null) {

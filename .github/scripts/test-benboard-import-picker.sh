@@ -545,10 +545,10 @@ screenshot "04-import-vocabulary"
 tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
 wait_for_import_finish || fail "vocabulary.txt import did not finish"
 
-# 5. dynamic.lm must point to vocabulary.txt.
+# 5. A damaged dynamic.lm must say so clearly.
 open_import_activity "dynamic.lm"
 python3 "$UI" has_text "dynamic.lm" 15 || fail "dynamic.lm message did not mention dynamic.lm"
-python3 "$UI" has_text "vocabulary.txt" 5 || fail "dynamic.lm message did not point to vocabulary.txt"
+python3 "$UI" has_text "damaged or from a newer SwiftKey version" 5 || fail "dynamic.lm message did not say it is damaged"
 screenshot "05-import-dynamic-lm"
 tap_text "Close" 10 || fail "Close button not found on dynamic.lm message"
 wait_for_import_finish || fail "dynamic.lm message did not finish"

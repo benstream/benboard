@@ -54,7 +54,7 @@ benboard adds:
 - **Incognito mode**, which stops the keyboard from learning words or saving what you copy until you turn it off.
 - **Clipboard shortcuts.** Give a saved clip a one-word shortcut, and the clip is offered above the keys whenever you type that word.
 - **Pinned clips you can reorder.**
-- **SwiftKey word import**, which adds the words SwiftKey learned from you to your personal dictionary.
+- **SwiftKey import**, which adds the words and phrases SwiftKey learned from you, so predictions feel personal from the start.
 - **Quick prediction insert**, an optional setting that lets the space bar accept the top prediction.
 
 FUTO Keyboard provides everything else, including offline predictions, autocorrect, swipe typing, clipboard history, and a choice of other layouts and themes.
@@ -90,15 +90,17 @@ To see your words only after you finish speaking, turn off **Settings > Voice In
 > [!TIP]
 > Try not to type while you're speaking. A key press in the middle of a sentence can leave a wrong word at that spot.
 
-### SwiftKey words
+### SwiftKey words and phrases
 
-If you back up SwiftKey to OneDrive, your learned words should be in a file called `vocabulary.txt`, usually under **Apps > SwiftKey**.
+If you back up SwiftKey to OneDrive, your learned words and phrases are in two files, usually under **Apps > SwiftKey**. `vocabulary.txt` holds the words. `dynamic.lm` holds the words and the phrases of two to four words that SwiftKey learned for next-word predictions.
 
-1. Copy `vocabulary.txt` to your phone.
-2. In benboard, open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick the file.
-3. Check the word count, then confirm.
+1. Copy `vocabulary.txt` and `dynamic.lm` to your phone.
+2. In benboard, open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick both files. You can pick either one on its own; the screen says what the other would add.
+3. Check the word and phrase counts, then confirm.
 
-To take the imported words out again, go back to **Personal dictionary** and choose **Remove imported SwiftKey words**.
+benboard keeps learning from your typing on top of what you imported, so the phrases you use get stronger and new ones are added. SwiftKey's built-in starter words are left out.
+
+To take the imported words and phrases out again, go back to **Personal dictionary** and choose **Remove imported SwiftKey words and phrases**. Words and phrases you typed yourself are kept.
 
 ### Other settings
 

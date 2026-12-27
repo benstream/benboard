@@ -100,6 +100,9 @@ class Ver4PatriciaTriePolicy : public DictionaryStructureWithBufferPolicy {
             const CodePointArrayView wordCodePoints, const bool isValidWord,
             const HistoricalInfo historicalInfo);
 
+    bool adjustNgramEntryCount(const NgramContext *const ngramContext,
+            const CodePointArrayView wordCodePoints, const int delta, const int timestamp);
+
     bool flush(const char *const filePath);
 
     bool flushWithGC(const char *const filePath);
@@ -144,6 +147,8 @@ class Ver4PatriciaTriePolicy : public DictionaryStructureWithBufferPolicy {
     mutable bool mIsCorrupted;
 
     int getShortcutPositionOfWord(const int wordId) const;
+
+    bool ensureUnigramEntry(const CodePointArrayView wordCodePoints, const int timestamp);
 };
 } // namespace latinime
 #endif // LATINIME_VER4_PATRICIA_TRIE_POLICY_H

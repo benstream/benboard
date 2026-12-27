@@ -64,7 +64,7 @@ class LanguageModelDictContentGlobalCounters {
     }
 
     void addToTotalCount(const int count) {
-        mTotalCount += count;
+        mTotalCount = std::max(0, mTotalCount + count);
     }
 
     void updateMaxValueOfCounters(const int count) {
