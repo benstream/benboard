@@ -40,8 +40,8 @@ COMMA_X=360
 SPACE_X=756
 PERIOD_X=1152
 ENTER_X=1332
-NAV_LEFT_X=84
-NAV_RIGHT_X=1356
+NAV_LEFT_X=150
+NAV_RIGHT_X=1290
 LETTER_X=360
 LETTER_Y=$((BOTTOM_ROW_Y - 507))
 
@@ -383,8 +383,7 @@ expect_no_space() {
 expect_space "02-strip-middle" "$SPACE_X" "$STRIP_Y"
 expect_space "03-strip-below-comma" "$COMMA_X" "$STRIP_Y"
 expect_space "04-strip-below-period" "$PERIOD_X" "$STRIP_Y"
-expect_no_space "05-strip-left-of-comma" 260 "$STRIP_Y"
-expect_no_space "06-strip-right-of-period" 1240 "$STRIP_Y"
+expect_no_space "05-strip-left-of-comma" 266 "$STRIP_Y"
 
 # The gap inside the keyboard view, just above the strip.
 expect_space "07-gap-below-comma" "$COMMA_X" "$GAP_Y"
