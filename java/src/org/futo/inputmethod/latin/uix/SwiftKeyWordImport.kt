@@ -100,6 +100,9 @@ fun normalizeWordForCompare(word: String): String = Normalizer.normalize(word, N
 fun normalizeLocale(locale: String?): String? =
     locale?.trim()?.takeIf { it.isNotEmpty() }?.replace('-', '_')?.lowercase(Locale.ROOT)
 
+fun isSwiftKeyTypingModelFileName(name: String?): Boolean =
+    name?.equals("dynamic.lm", ignoreCase = true) == true
+
 fun localesOverlap(existing: String?, target: String?): Boolean {
     val e = normalizeLocale(existing)
     val t = normalizeLocale(target)

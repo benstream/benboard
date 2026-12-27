@@ -4,6 +4,12 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## 1.0.1
+
+### Fixed
+
+- **Settings > Languages & Models > Import resource file** used to grey out `vocabulary.txt`, so SwiftKey's word list could only be picked from **Personal dictionary**. It now accepts text files too. Files benboard cannot use now say what it can import, and `dynamic.lm` points to `vocabulary.txt`.
+
 ## 1.0
 
 The first public release. It contains everything from test versions 1 to 4 below, plus these changes.
