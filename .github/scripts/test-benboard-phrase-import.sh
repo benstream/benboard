@@ -452,43 +452,6 @@ with open(os.path.join(out, "vocabulary.txt"), "w", encoding="utf-8") as f:
     f.write("zqxwordone\nzqxwordtwo\nzqxwordthree\n")
 
 u = lambda n: struct.pack("<I", n)
-terms = [""] + ["starter%02d" % i for i in range(1, 75)] + [
-    "zqxalpha", "zqxbeta", "zqxgamma", "zqxdelta",
-    "zqxepsilon", "zqxzeta", "zqxeta", "zqxwordone",
-]
-index = {name: i for i, name in enumerate(terms)}
-
-def mask(term, i):
-    b = term.encode()
-    base = ((i & 0xffff) ^ 0xff) + len(b)
-    return bytes(x ^ (((p * i * 0xad) ^ base) & 0xff) for p, x in enumerate(b))
-
-txt = b"".join(mask(t, i) for i, t in enumerate(terms))
-lens = bytes(len(t.encode()) for t in terms)
-voca = b"fluevoca" + u(0) + u(0) + b"voca" + u(len(txt)) + txt + u(len(terms)) + lens + b"LOOKUP"
-
-def build_trie(tree):
-    buf = bytearray()
-    count = 0
-    def emit(nodes):
-        nonlocal count
-        for term, cnt, children in nodes:
-            buf.extend(struct.pack("<HI", index[term], cnt))
-            count += 1
-            emit(children)
-            buf.extend(b"\x00\x00")
-    emit(tree)
-    return bytes(buf), count
-
-tree = [
-    ("zqxalpha", 40, [("zqxbeta", 30, [("zqxgamma", 20, [("zqxdelta", 10, [])])])]),
-    ("zqxepsilon", 25, [("zqxzeta", 20, [("zqxeta", 15, [])])]),
-    ("zqxgamma", 18, [("zqxdelta", 25, [])]),
-    ("zqxwordone", 12, []),
-    ("starter01", 15, [("zqxalpha", 15, [])]),
-    ("starter02", 7, [("starter03", 7, [])]),
-]
-trie, node_count = build_trie(tree)
 
 def varint(x):
     o = b""
@@ -497,10 +460,67 @@ def varint(x):
         x >>= 7
     return o + bytes([x])
 
-header = bytes([0x10]) + varint(1700000000) + bytes([0x18]) + varint(1766700000)
-body = u(0) + voca + b"vocadmap" + u(0) + u(len(header)) + header + b"dmap" + u(node_count) + trie + u(0) + b"dmapflue"
-with open(os.path.join(out, "dynamic.lm"), "wb") as f:
-    f.write(b"flue" + u(len(body)) + body)
+def write_model(name, terms, tree):
+    index = {term: i for i, term in enumerate(terms)}
+
+    def mask(term, i):
+        b = term.encode()
+        base = ((i & 0xffff) ^ 0xff) + len(b)
+        return bytes(x ^ (((p * i * 0xad) ^ base) & 0xff) for p, x in enumerate(b))
+
+    txt = b"".join(mask(t, i) for i, t in enumerate(terms))
+    lens = bytes(len(t.encode()) for t in terms)
+    voca = b"fluevoca" + u(0) + u(0) + b"voca" + u(len(txt)) + txt + u(len(terms)) + lens + b"LOOKUP"
+
+    buf = bytearray()
+    count = 0
+
+    def emit(nodes):
+        nonlocal count
+        for term, cnt, children in nodes:
+            buf.extend(struct.pack("<HI", index[term], cnt))
+            count += 1
+            emit(children)
+            buf.extend(b"\x00\x00")
+
+    emit(tree)
+    header = bytes([0x10]) + varint(1700000000) + bytes([0x18]) + varint(1766700000)
+    body = u(0) + voca + b"vocadmap" + u(0) + u(len(header)) + header + b"dmap" + u(count) + bytes(buf) + u(0) + b"dmapflue"
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(b"flue" + u(len(body)) + body)
+
+starters = ["starter%02d" % i for i in range(1, 75)]
+
+terms = [""] + starters + [
+    "zqxalpha", "zqxbeta", "zqxgamma", "zqxdelta",
+    "zqxepsilon", "zqxzeta", "zqxeta", "zqxwordone",
+]
+tree = [
+    ("zqxalpha", 40, [("zqxbeta", 30, [("zqxgamma", 20, [("zqxdelta", 10, [])])])]),
+    ("zqxepsilon", 25, [("zqxzeta", 20, [("zqxeta", 15, [])])]),
+    ("zqxgamma", 18, [("zqxdelta", 25, [])]),
+    ("zqxwordone", 12, []),
+    ("starter01", 15, [("zqxalpha", 15, [])]),
+    ("starter02", 7, [("starter03", 7, [])]),
+]
+write_model("dynamic.lm", terms, tree)
+
+# undo.lm: a bigram whose entry is also the parent of a typed trigram.
+undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc"]
+write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])])])
+
+# full.lm: more words than the importer keeps, with bigrams and trigrams.
+full_words = ["w%04d" % i for i in range(1, 6501)]
+full_tree = []
+for i in range(1, 6501):
+    children = []
+    if i < 6500:
+        grandchildren = []
+        if i < 5999:
+            grandchildren.append(("w%04d" % (i + 2), 100, []))
+        children.append(("w%04d" % (i + 1), 10000 - i, grandchildren))
+    full_tree.append(("w%04d" % i, 1, children))
+write_model("full.lm", [""] + starters + full_words, full_tree)
 
 with open(os.path.join(out, "damaged.lm"), "wb") as f:
     f.write(b"flue" + bytes(range(64)))
@@ -519,7 +539,7 @@ warmup_keyboard
 # so the import activity can read them without a DocumentsUI picker tap.
 APP_FILES="/data/data/$PACKAGE/files"
 "$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES" >/dev/null 2>&1 || true
-for f in vocabulary.txt dynamic.lm damaged.lm old.lm; do
+for f in vocabulary.txt dynamic.lm damaged.lm old.lm undo.lm full.lm; do
   "$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/$f'" < "$FILES/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
 done
 sleep 1
@@ -726,5 +746,142 @@ open_import_activity "$(file_uri "old.lm")"
 python3 "$UI" has_text "This is an older SwiftKey typing model that benboard cannot read." 15 || fail "old model message not shown"
 screenshot "20-old-model"
 tap_text "Close" 10 || fail "Close button not found"
+sleep 1
+
+# 11. Undo keeps a typed phrase that sits below an imported phrase.
+open_personal_dictionary
+open_import_activity "$(file_uri "undo.lm")"
+python3 "$UI" has_text "Found 3 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
+python3 "$UI" has_text "Found 1 phrase in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
+tap_text "Add 3 words and 1 phrase" 10 || fail "undo.lm confirm button not found"
+python3 "$UI" has_text "Added 1 phrase." 30 || fail "undo.lm phrase not added"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+set_autocorrection true
+open_text_box
+for i in 1 2 3; do
+  clear_text_box
+  type_word "zqxwordone"
+  press_space
+  type_word "zqxa"
+  press_space
+  type_word "zqxb"
+  press_space
+  type_word "zqxc"
+  press_space
+done
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+set_autocorrection false
+open_text_box
+clear_text_box
+type_word "zqxa"
+press_space
+type_word "zqxb"
+press_space
+sleep 2
+screenshot "21-typed-trigram-before-undo"
+assert_slot_contains "zqxa zqxb" 2 "zqxc" "typed-trigram-before-undo"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_personal_dictionary
+python3 "$UI" has_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not found"
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
+tap_exact "Remove" 10 || fail "Remove confirm button not found"
+sleep 2
+open_text_box
+clear_text_box
+type_word "zqxa"
+press_space
+type_word "zqxb"
+press_space
+sleep 2
+screenshot "22-typed-trigram-after-undo"
+assert_slot_contains "zqxa zqxb" 2 "zqxc" "typed-trigram-after-undo"
+clear_text_box
+type_word "zqxb"
+press_space
+sleep 2
+screenshot "23-imported-bigram-gone"
+assert_no_slot_any "zqxb" "zqxa" "imported-bigram-gone"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 12. A full-size model keeps typed words through import and undo.
+set_autocorrection true
+open_text_box
+for i in 1 2 3; do
+  clear_text_box
+  type_word "zqxwordthree"
+  press_space
+  type_word "zqxwordtwo"
+  press_space
+done
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+set_autocorrection false
+open_text_box
+clear_text_box
+type_word "zqxwordthree"
+press_space
+sleep 2
+screenshot "24-typed-word-before-full-import"
+assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-before-full-import"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_personal_dictionary
+open_import_activity "$(file_uri "full.lm")"
+python3 "$UI" has_text "Found 6,500 words in dynamic.lm." 30 || fail "full.lm word count not shown"
+python3 "$UI" has_text "Found 12,497 phrases in dynamic.lm." 5 || fail "full.lm phrase count not shown"
+python3 "$UI" has_text "Left out 500 phrases to fit benboard's dictionary." 5 || fail "full.lm left-out count not shown"
+screenshot "25-full-import-confirm"
+FULL_START=$(date +%s)
+tap_text "Add 6,500 words and 11,997 phrases" 10 || fail "full.lm confirm button not found"
+python3 "$UI" has_text "Added 6,500 words." 180 || fail "full.lm words not added"
+python3 "$UI" has_text "Added 11,997 phrases." 30 || fail "full.lm phrases not added"
+FULL_END=$(date +%s)
+echo "full-size import took $((FULL_END - FULL_START)) seconds"
+screenshot "26-full-import-done"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+open_text_box
+clear_text_box
+type_word "zqxwordthree"
+press_space
+sleep 2
+screenshot "27-typed-word-after-full-import"
+assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-after-full-import"
+clear_text_box
+type_word "w0001"
+press_space
+sleep 2
+screenshot "28-imported-bigram-after-full-import"
+assert_slot_contains "w0001" 2 "w0002" "imported-bigram-after-full-import"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_personal_dictionary
+python3 "$UI" has_text "6,500 words, 11,997 phrases" 15 || fail "full.lm remove menu counts not shown"
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
+tap_exact "Remove" 10 || fail "Remove confirm button not found"
+sleep 3
+open_text_box
+clear_text_box
+type_word "zqxwordthree"
+press_space
+sleep 2
+screenshot "29-typed-word-after-full-undo"
+assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-after-full-undo"
+clear_text_box
+type_word "w0001"
+press_space
+sleep 2
+screenshot "30-imported-bigram-after-full-undo"
+assert_no_slot_any "w0001" "w0002" "imported-bigram-after-full-undo"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
 
 echo "phrase import tests passed"

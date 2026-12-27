@@ -188,6 +188,82 @@ class SwiftKeyLanguageModelTest {
         assertEquals(1, plan.wordCounts["zqxbeta"])
     }
 
+    private fun termsWithLearned(learned: List<String>): List<String> {
+        val terms = ArrayList<String>()
+        terms.add("")
+        for (i in 1..74) terms.add("starter%02d".format(i))
+        terms.addAll(learned)
+        return terms
+    }
+
+    @Test
+    fun planCapsCountsAtTenThousand() {
+        val terms = termsWithLearned(listOf("zqxalpha", "zqxbeta"))
+        val trie = node(75, 70000) + node(76, 70000) + zero + zero
+        val model = parse(buildModel(terms, trie, 2)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        assertEquals(10_000, plan.wordCounts["zqxalpha"])
+        assertEquals(10_000, plan.phrases.single().count)
+    }
+
+    @Test
+    fun planCapsDistinctWordsAtSixThousand() {
+        val learned = (1..6500).map { "w%04d".format(it) }
+        val terms = termsWithLearned(learned)
+        val trie = ByteArrayOutputStream()
+        var nodes = 0
+        for (i in 1..6500) {
+            trie.write(node(74 + i, 1))
+            nodes++
+            if (i < 6500) {
+                trie.write(node(74 + i + 1, 10_000 - i))
+                nodes++
+                trie.write(zero)
+            }
+            trie.write(zero)
+        }
+        val model = parse(buildModel(terms, trie.toByteArray(), nodes)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        val words = plan.phrases.flatMap { it.words }.toSet()
+        assertEquals(6_000, words.size)
+        assertEquals(5_999, plan.phrases.size)
+        assertEquals(500, plan.leftOutPhrases)
+        assertEquals(6_499, plan.phrasesFound)
+        assertEquals(6_000, plan.wordCounts.size)
+    }
+
+    @Test
+    fun planImportsLeadingPartOfStarterOnlyPhrase() {
+        val terms = termsWithLearned(listOf("zqxalpha"))
+        val trie = node(1, 5) + node(2, 5) + node(75, 12) + zero + zero + zero
+        val model = parse(buildModel(terms, trie, 3)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        assertEquals(1, plan.phrasesFound)
+        val keys = plan.phrases.map { it.words }
+        assertTrue(keys.contains(listOf("starter01", "starter02", "zqxalpha")))
+        assertTrue(keys.contains(listOf("starter01", "starter02")))
+        assertEquals(12, plan.phrases.first { it.words == listOf("starter01", "starter02") }.count)
+        assertEquals(12, plan.phrases.first { it.words == listOf("starter01", "starter02", "zqxalpha") }.count)
+    }
+
+    @Test
+    fun planImportsLeadingPartsOfFourWordPhrase() {
+        val terms = termsWithLearned(listOf("zqxalpha"))
+        val trie = node(1, 5) + node(2, 5) + node(3, 5) + node(75, 9) + zero + zero + zero + zero
+        val model = parse(buildModel(terms, trie, 4)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        val keys = plan.phrases.map { it.words }.toSet()
+        assertTrue(keys.contains(listOf("starter01", "starter02", "starter03", "zqxalpha")))
+        assertTrue(keys.contains(listOf("starter01", "starter02", "starter03")))
+        assertTrue(keys.contains(listOf("starter01", "starter02")))
+        assertEquals(9, plan.phrases.first { it.words == listOf("starter01", "starter02") }.count)
+        assertEquals(9, plan.phrases.first { it.words == listOf("starter01", "starter02", "starter03") }.count)
+    }
+
     @Test
     fun rejectsDamagedAndTruncatedFiles() {
         val good = starterModel()
