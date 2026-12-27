@@ -271,14 +271,8 @@ open_resource_picker() {
   sleep 2
 }
 
-media_uri() {
-  local name="$1"
-  "$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE '$name'\"" > "$OUT/media-$name.txt" 2>&1 || true
-  local id
-  id=$(tr -d '
-' < "$OUT/media-$name.txt" | grep -F "$name" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
-  [ -n "$id" ] || fail "MediaStore id not found for $name"
-  echo "content://media/external/file/$id"
+file_uri() {
+  echo "file://$APP_FILES/$1"
 }
 
 open_import_activity() {
@@ -501,13 +495,14 @@ PY
 enable_ime
 warmup_keyboard
 
-# Push the test files to Downloads and index them.
+# Push the test files to the app's own external files folder so the import
+# activity can read them without a DocumentsUI picker tap.
+APP_FILES="/sdcard/Android/data/$PACKAGE/files"
+"$ADB" shell mkdir -p "$APP_FILES" >/dev/null 2>&1 || true
 for f in vocabulary.txt dynamic.lm damaged.lm old.lm; do
-  "$ADB" push "$FILES/$f" "/sdcard/Download/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
-  "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$f" >/dev/null 2>&1 || true
-  "$ADB" shell content call --uri content://media --method scan_file --arg "/sdcard/Download/$f" >/dev/null 2>&1 || true
+  "$ADB" push "$FILES/$f" "$APP_FILES/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
 done
-sleep 2
+sleep 1
 
 # Turn off auto-correction so the made-up context words are committed as typed.
 disable_autocorrection
@@ -539,8 +534,8 @@ grep -q "allowMultiple=true" "$OUT/picker-logcat.txt" || fail "picker was not op
 echo "picker opened with allowMultiple=true"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
-VOCAB_URI=$(media_uri "vocabulary.txt")
-MODEL_URI=$(media_uri "dynamic.lm")
+VOCAB_URI=$(file_uri "vocabulary.txt")
+MODEL_URI=$(file_uri "dynamic.lm")
 open_import_activity "$VOCAB_URI" "$MODEL_URI"
 python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt word count not shown"
 python3 "$UI" has_text "Found 8 words in dynamic.lm." 5 || fail "dynamic.lm word count not shown"
@@ -671,13 +666,13 @@ sleep 1
 
 # 9. Either file alone works and says what the other would add.
 open_personal_dictionary
-open_import_activity "$(media_uri "vocabulary.txt")"
+open_import_activity "$(file_uri "vocabulary.txt")"
 python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt alone did not open the import"
 python3 "$UI" has_text "dynamic.lm from the same OneDrive folder would also add the phrases SwiftKey learned, for next-word predictions." 5 || fail "missing dynamic.lm hint"
 screenshot "17-hint-model"
 tap_text "Cancel" 10 || fail "Cancel button not found"
 sleep 1
-open_import_activity "$(media_uri "dynamic.lm")"
+open_import_activity "$(file_uri "dynamic.lm")"
 python3 "$UI" has_text "Found 8 words in dynamic.lm." 20 || fail "dynamic.lm alone did not open the import"
 python3 "$UI" has_text "vocabulary.txt from the same OneDrive folder would also add the words SwiftKey learned." 5 || fail "missing vocabulary.txt hint"
 screenshot "18-hint-vocabulary"
@@ -685,12 +680,12 @@ tap_text "Cancel" 10 || fail "Cancel button not found"
 sleep 1
 
 # 10. Damaged and older models get clear messages.
-open_import_activity "$(media_uri "damaged.lm")"
+open_import_activity "$(file_uri "damaged.lm")"
 python3 "$UI" has_text "This dynamic.lm file is damaged or from a newer SwiftKey version." 15 || fail "damaged model message not shown"
 screenshot "19-damaged-model"
 tap_text "Close" 10 || fail "Close button not found"
 sleep 1
-open_import_activity "$(media_uri "old.lm")"
+open_import_activity "$(file_uri "old.lm")"
 python3 "$UI" has_text "This is an older SwiftKey typing model that benboard cannot read." 15 || fail "old model message not shown"
 screenshot "20-old-model"
 tap_text "Close" 10 || fail "Close button not found"
