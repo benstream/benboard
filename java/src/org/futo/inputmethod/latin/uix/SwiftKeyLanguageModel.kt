@@ -113,6 +113,15 @@ object SwiftKeyLanguageModelParser {
         return SwiftKeyLanguageModelSniff.NotModel
     }
 
+    fun parse(openInput: () -> InputStream, maxBytes: Long = MAX_SWIFTKEY_FILE_BYTES): SwiftKeyLanguageModelParseResult {
+        val stream = try {
+            openInput()
+        } catch (_: Exception) {
+            return SwiftKeyLanguageModelParseResult(error = SwiftKeyLanguageModelError.ReadFailed)
+        }
+        return stream.use { parse(it, maxBytes) }
+    }
+
     fun parse(input: InputStream, maxBytes: Long = MAX_SWIFTKEY_FILE_BYTES): SwiftKeyLanguageModelParseResult {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(8192)

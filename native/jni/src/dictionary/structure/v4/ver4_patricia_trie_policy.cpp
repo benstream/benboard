@@ -448,15 +448,16 @@ bool Ver4PatriciaTriePolicy::adjustNgramEntryCount(const NgramContext *const ngr
         return false;
     }
     WordIdArray<MAX_PREV_WORD_COUNT_FOR_N_GRAM> prevWordIdArray;
-    WordIdArrayView prevWordIds;
     if (ngramContext != nullptr && ngramContext->isValid()) {
-        prevWordIds = ngramContext->getPrevWordIds(this, &prevWordIdArray,
+        const WordIdArrayView prevWordIds = ngramContext->getPrevWordIds(this, &prevWordIdArray,
                 false /* tryLowerCaseSearch */);
         if (prevWordIds.contains(NOT_A_WORD_ID)) {
             return false;
         }
+        return mBuffers->getMutableLanguageModelDictContent()->adjustEntryCount(prevWordIds, wordId,
+                delta, timestamp, &mEntryCounters);
     }
-    return mBuffers->getMutableLanguageModelDictContent()->adjustEntryCount(prevWordIds, wordId,
+    return mBuffers->getMutableLanguageModelDictContent()->adjustEntryCount(WordIdArrayView(), wordId,
             delta, timestamp, &mEntryCounters);
 }
 
