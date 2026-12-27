@@ -310,12 +310,17 @@ select_files() {
   open_downloads_root "$first" || fail "$first not found in the picker"
   local coords
   coords=$(python3 "$UI" wait_exact "$first" 5) || fail "$first coordinates not found"
-  "$ADB" shell input swipe $coords $coords 2000
+  local x y
+  x=$(echo "$coords" | awk '{print $1}')
+  y=$(echo "$coords" | awk '{print $2}')
+  "$ADB" shell input swipe "$x" "$((y - 300))" "$x" "$((y - 300))" 1000
   sleep 1
   local name
   for name in "$@"; do
     coords=$(python3 "$UI" wait_exact "$name" 5) || fail "$name coordinates not found"
-    "$ADB" shell input tap $coords
+    x=$(echo "$coords" | awk '{print $1}')
+    y=$(echo "$coords" | awk '{print $2}')
+    "$ADB" shell input tap "$x" "$((y - 300))"
     sleep 1
   done
   screenshot "picker-selected"
