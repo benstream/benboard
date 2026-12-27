@@ -1641,10 +1641,13 @@ class ImportResourceActivity : ComponentActivity() {
 
     private fun extractUris(intent: Intent?): List<Uri> {
         if (intent == null) return emptyList()
-        val fromExtra = intent.getStringArrayListExtra(EXTRA_IMPORT_URIS)
+        val extra = intent.extras?.get(EXTRA_IMPORT_URIS)
+        val fromExtra: List<String>? = when (extra) {
+            is ArrayList<*> -> extra.mapNotNull { it as? String }
+            is Array<*> -> extra.mapNotNull { it as? String }
+            else -> null
+        }
         if (!fromExtra.isNullOrEmpty()) return fromExtra.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
-        val fromArray = intent.getStringArrayExtra(EXTRA_IMPORT_URIS)
-        if (!fromArray.isNullOrEmpty()) return fromArray.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
         val clip = intent.clipData
         if (clip != null && clip.itemCount > 0) {
             val list = ArrayList<Uri>()
