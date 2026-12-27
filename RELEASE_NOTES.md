@@ -6,7 +6,7 @@ This is a small update to benboard, an Android keyboard with a dark, SwiftKey-st
 
 ## What's fixed
 
-- **Dictation keeps your words.** Live dictation is much less likely to replace words it got right with a short phrase you didn't say.
+- **More reliable dictation.** Live dictation is much less likely to replace words it got right with a short phrase you didn't say.
 - **`vocabulary.txt` is no longer grayed out.** You can now pick SwiftKey's word list in **Settings > Languages & Models > Import resource file**, as well as in **Personal dictionary**.
 - **Clearer import messages.** If benboard can't use a file, it now tells you which kinds it can import.
 
