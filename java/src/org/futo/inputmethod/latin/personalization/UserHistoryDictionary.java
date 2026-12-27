@@ -133,4 +133,10 @@ public class UserHistoryDictionary extends ExpandableBinaryDictionary {
         // Strings out of this dictionary should not be considered existing words.
         return false;
     }
+
+    @Override
+    public int getFrequency(final String word) {
+        // Words in the history dictionary do not make a typed word valid on their own.
+        return NOT_A_PROBABILITY;
+    }
 }

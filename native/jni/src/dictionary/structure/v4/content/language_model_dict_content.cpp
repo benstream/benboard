@@ -298,7 +298,19 @@ bool LanguageModelDictContent::adjustEntryCount(const WordIdArrayView prevWordId
     const int oldCount = originalHistoricalInfo->getCount();
     const int newCount = std::min(std::max(oldCount + delta, 0), maxCount);
     if (newCount == 0) {
-        if (!removeNgramProbabilityEntry(prevWordIds, wordId)) {
+        const int bitmapEntryIndex = getBitmapEntryIndex(prevWordIds);
+        if (bitmapEntryIndex == TrieMap::INVALID_INDEX) {
+            return false;
+        }
+        const TrieMap::Result result = mTrieMap.get(wordId, bitmapEntryIndex);
+        if (result.mIsValid && result.mNextLevelBitmapEntryIndex != TrieMap::INVALID_INDEX) {
+            // Longer n-grams are stored below this entry. Keep an empty placeholder so removing
+            // this entry's count does not delete them.
+            const ProbabilityEntry placeholder;
+            if (!mTrieMap.put(wordId, placeholder.encode(mHasHistoricalInfo), bitmapEntryIndex)) {
+                return false;
+            }
+        } else if (!removeNgramProbabilityEntry(prevWordIds, wordId)) {
             return false;
         }
         if (prevWordIds.empty()) {

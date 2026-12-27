@@ -17,8 +17,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -316,7 +318,15 @@ fun PersonalDictionaryLanguageList() {
         listOf(PersonalWord(word = "word", frequency = 0, locale = "en", appId = 0, shortcut = null))
     }
     val importedCount = countImportedWords(words)
-    val importedPhraseCount = remember(refreshCounter.intValue) { countImportedPhrases(context) }
+    val importedPhraseCount by produceState(0, refreshCounter.intValue) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                countImportedPhrases(context)
+            } catch (_: Exception) {
+                0
+            }
+        }
+    }
     val showRemoveDialog = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val enabledLanguages = useDataStoreValue(SubtypesSetting).map {

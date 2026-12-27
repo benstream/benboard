@@ -770,6 +770,13 @@ for i in 1 2 3; do
   type_word "zqxc"
   press_space
 done
+for i in 1 2 3 4 5; do
+  clear_text_box
+  type_word "hello"
+  press_space
+  type_word "world"
+  press_space
+done
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
 set_autocorrection false
@@ -812,11 +819,11 @@ sleep 1
 # 12. A full-size model keeps typed words through import and undo.
 set_autocorrection true
 open_text_box
-for i in 1 2 3; do
+for i in 1 2 3 4 5; do
   clear_text_box
-  type_word "zqxwordthree"
+  type_word "hello"
   press_space
-  type_word "zqxwordtwo"
+  type_word "world"
   press_space
 done
 "$ADB" shell input keyevent KEYCODE_BACK
@@ -824,11 +831,11 @@ sleep 8
 set_autocorrection false
 open_text_box
 clear_text_box
-type_word "zqxwordthree"
+type_word "hello"
 press_space
 sleep 2
 screenshot "24-typed-word-before-full-import"
-assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-before-full-import"
+assert_slot_contains "hello" 2 "world" "typed-word-before-full-import"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -849,11 +856,11 @@ tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 open_text_box
 clear_text_box
-type_word "zqxwordthree"
+type_word "hello"
 press_space
 sleep 2
 screenshot "27-typed-word-after-full-import"
-assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-after-full-import"
+assert_slot_contains "hello" 2 "world" "typed-word-after-full-import"
 clear_text_box
 type_word "w0001"
 press_space
@@ -870,11 +877,11 @@ tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 3
 open_text_box
 clear_text_box
-type_word "zqxwordthree"
+type_word "hello"
 press_space
 sleep 2
 screenshot "29-typed-word-after-full-undo"
-assert_slot_contains "zqxwordthree" 2 "zqxwordtwo" "typed-word-after-full-undo"
+assert_slot_contains "hello" 2 "world" "typed-word-after-full-undo"
 clear_text_box
 type_word "w0001"
 press_space

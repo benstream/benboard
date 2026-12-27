@@ -994,20 +994,6 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
         return maxFreq;
     }
 
-    private boolean clearSubDictionary(final String dictName) {
-        boolean anyCleared = false;
-        for(DictionaryGroup dictionaryGroup : mDictionaryGroups) {
-            final ExpandableBinaryDictionary dictionary = dictionaryGroup.getSubDict(dictName);
-            if (dictionary == null) {
-                continue;
-            }
-
-            dictionary.clear();
-            anyCleared = true;
-        }
-        return anyCleared;
-    }
-
     @Override
     public boolean clearUserHistoryDictionary(final Context context) {
         if(mEmailDictionary != null) {
@@ -1016,8 +1002,19 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             mEmailDictionary.asyncFlushBinaryDictionary();
         }
 
-        SwiftKeyPhraseImportStore.INSTANCE.clearAll(context);
-        return clearSubDictionary(Dictionary.TYPE_USER_HISTORY);
+        boolean anyCleared = false;
+        for(DictionaryGroup dictionaryGroup : mDictionaryGroups) {
+            final ExpandableBinaryDictionary dictionary =
+                    dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY);
+            if (dictionary == null) {
+                continue;
+            }
+
+            dictionary.clear();
+            SwiftKeyPhraseImportStore.INSTANCE.clear(context, dictionaryGroup.mLocale.toString());
+            anyCleared = true;
+        }
+        return anyCleared;
     }
 
     @Override

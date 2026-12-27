@@ -11,7 +11,8 @@ import org.futo.inputmethod.latin.personalization.PersonalizationHelper
 import java.io.File
 
 const val MAX_IMPORTED_PHRASES_PER_ORDER = 15_000
-const val MAX_IMPORTED_PHRASE_COUNT = 65_535
+const val MAX_IMPORTED_WORDS = 6_000
+const val MAX_IMPORTED_COUNT = 10_000
 
 enum class SwiftKeyImportPhase {
     Words,
@@ -54,7 +55,7 @@ data class SwiftKeyUndoOutcome(
 fun planSwiftKeyPhraseImport(
     model: SwiftKeyLanguageModel,
     existingRecord: Map<List<String>, Int>,
-    maxCount: Int = MAX_IMPORTED_PHRASE_COUNT
+    maxCount: Int = MAX_IMPORTED_COUNT
 ): SwiftKeyPhraseImportPlan {
     val terms = model.terms
     val termCount = terms.size
@@ -137,7 +138,7 @@ fun planSwiftKeyPhraseImport(
     }
 
     val phrasesFound = sequenceCounts.size
-    val keptPhrases = ArrayList<SwiftKeyPhrase>()
+    val candidates = ArrayList<SwiftKeyPhrase>()
     var leftOutPhrases = 0
     for (order in 2..4) {
         val ofOrder = sequenceCounts.entries
@@ -146,9 +147,42 @@ fun planSwiftKeyPhraseImport(
                 .thenBy { it.key.joinToString(" ") })
         val keep = minOf(ofOrder.size, MAX_IMPORTED_PHRASES_PER_ORDER)
         for (i in 0 until keep) {
-            keptPhrases.add(SwiftKeyPhrase(ofOrder[i].key, ofOrder[i].value))
+            candidates.add(SwiftKeyPhrase(ofOrder[i].key, ofOrder[i].value))
         }
         leftOutPhrases += ofOrder.size - keep
+    }
+    candidates.sortWith(compareByDescending<SwiftKeyPhrase> { it.count }
+        .thenBy { it.words.joinToString(" ") })
+
+    val keptPhrases = ArrayList<SwiftKeyPhrase>()
+    val keptWords = HashSet<String>()
+    for (phrase in candidates) {
+        var newWords = 0
+        for (word in phrase.words) {
+            if (!keptWords.contains(word)) newWords++
+        }
+        if (keptWords.size + newWords > MAX_IMPORTED_WORDS) {
+            leftOutPhrases++
+            continue
+        }
+        keptPhrases.add(phrase)
+        keptWords.addAll(phrase.words)
+    }
+
+    val keptKeys = HashSet<List<String>>()
+    for (phrase in keptPhrases) keptKeys.add(phrase.words)
+    val prefixCounts = LinkedHashMap<List<String>, Int>()
+    for (phrase in keptPhrases) {
+        for (length in 2 until phrase.words.size) {
+            val prefix = phrase.words.take(length)
+            val existing = prefixCounts[prefix] ?: 0
+            if (phrase.count > existing) prefixCounts[prefix] = phrase.count
+        }
+    }
+    for ((prefix, count) in prefixCounts) {
+        if (!keptKeys.contains(prefix)) {
+            keptPhrases.add(SwiftKeyPhrase(prefix, count))
+        }
     }
     keptPhrases.sortWith(compareByDescending<SwiftKeyPhrase> { it.count }
         .thenBy { it.words.joinToString(" ") })
