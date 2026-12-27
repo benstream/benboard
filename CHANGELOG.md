@@ -4,7 +4,7 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
-## Unreleased
+## 1.1
 
 ### Added
 
@@ -16,6 +16,10 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 - The message that said `dynamic.lm` could not be read is gone. A damaged or older `dynamic.lm` now gets its own message.
 - The personal dictionary's removal item is now **Remove imported SwiftKey words and phrases** and shows how many words and phrases were imported.
+
+### Fixed
+
+- Words that are only in your personal dictionary, including imported ones, are now learned when you type them.
 
 ## 1.0.1
 
