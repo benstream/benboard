@@ -3,8 +3,9 @@ package org.futo.inputmethod.keyboard
 import org.futo.inputmethod.latin.common.Constants
 
 /**
- * The empty area below the bottom row of keys, between the comma key's left edge and the period
- * key's right edge. Taps here count as the space bar.
+ * The strip below the bottom row of keys, between the comma key's left edge and the period key's
+ * right edge. Taps here count as the space bar. Only layouts whose bottom row has a space key
+ * have a hit area.
  */
 class SpaceBelowHitArea(
     val left: Int,
@@ -40,10 +41,6 @@ class SpaceBelowHitArea(
                 }
             }
             if (bottom == Int.MIN_VALUE) return null
-
-            if (space == null) {
-                space = keys.firstOrNull { it.code == Constants.CODE_SPACE && !it.isSpacer }
-            }
             if (space == null) return null
 
             val left: Int

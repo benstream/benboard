@@ -119,6 +119,29 @@ class SpaceBelowHitAreaTest {
     }
 
     @Test
+    fun returnsNullForNumberLayoutWithoutSpaceKeyInBottomRow() {
+        val keys = listOf(
+            key(Constants.CODE_SPACE, x = 432, y = 0, width = 628, row = 0, column = 0),
+            key(Constants.CODE_COMMA, x = 0, y = 200, width = 124, row = 1, column = 0),
+            key('0'.code, x = 144, y = 200, width = 124, row = 1, column = 1),
+            key(Constants.CODE_PERIOD, x = 288, y = 200, width = 124, row = 1, column = 2),
+        )
+        assertNull(SpaceBelowHitArea.compute(keys))
+    }
+
+    @Test
+    fun returnsNullForArrowRowWithoutSpaceKeyInBottomRow() {
+        val keys = listOf(
+            key(Constants.CODE_SPACE, x = 432, y = 0, width = 628, row = 0, column = 0),
+            key(Constants.CODE_ACTION_0, x = 0, y = 200, width = 124, row = 1, column = 0),
+            key(Constants.CODE_ACTION_0 + 1, x = 144, y = 200, width = 124, row = 1, column = 1),
+            key(Constants.CODE_ACTION_0 + 2, x = 288, y = 200, width = 124, row = 1, column = 2),
+            key(Constants.CODE_ACTION_0 + 3, x = 432, y = 200, width = 124, row = 1, column = 3),
+        )
+        assertNull(SpaceBelowHitArea.compute(keys))
+    }
+
+    @Test
     fun returnsNullForEmptyKeys() {
         assertNull(SpaceBelowHitArea.compute(emptyList()))
         assertNull(SpaceBelowHitArea.compute(null))

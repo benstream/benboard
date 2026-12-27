@@ -305,6 +305,10 @@ if ! grep -q 'mShouldShowImeSwitcherWhenImeIsShown=true' "$OUT/01-input-method.t
   exit 1
 fi
 
+TOUCH_DEVICE=$("$ADB" shell 'for d in /dev/input/event*; do if getevent -pl "$d" 2>/dev/null | grep -q "ABS_MT_POSITION_X"; then echo "$d"; break; fi; done' | tr -d '\r')
+echo "touch device: $TOUCH_DEVICE" > "$OUT/touch-device.txt"
+"$ADB" shell getevent -pl > "$OUT/getevent.txt" 2>&1 || true
+
 type_letter() {
   "$ADB" shell input tap "$LETTER_X" "$LETTER_Y"
   sleep 0.5
@@ -355,6 +359,33 @@ expect_space() {
   fi
   "$ADB" exec-out screencap -p > "$OUT/$label.png"
   echo "$label: space typed (before=[$before] after=[$after])"
+}
+
+expect_char() {
+  local label="$1" x="$2" y="$3" expected="$4"
+  clear_text_box
+  type_letter
+  local before after start_lines tap_log
+  before=$(read_text_box)
+  start_lines=$(log_line_count)
+  mark_step "$label"
+  "$ADB" shell input tap "$x" "$y"
+  sleep 1
+  after=$(read_text_box)
+  tap_log=$(log_since "$start_lines")
+  echo "$tap_log" > "$OUT/$label-logcat.txt"
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "$after" != "${before}${expected}" ]; then
+    echo "Expected [$expected] after $label: before=[$before] after=[$after]" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  "$ADB" exec-out screencap -p > "$OUT/$label.png"
+  echo "$label: typed [$expected] (before=[$before] after=[$after])"
 }
 
 expect_no_space() {
@@ -456,12 +487,102 @@ expect_space "03-strip-below-comma" "$COMMA_X" "$STRIP_Y"
 expect_space "04-strip-below-period" "$PERIOD_X" "$STRIP_Y"
 expect_no_space "05-strip-left-of-comma" 285 "$STRIP_Y"
 
-# The gap inside the keyboard view, just above the strip.
-expect_space "07-gap-below-comma" "$COMMA_X" "$GAP_Y"
-expect_space "08-gap-below-period" "$PERIOD_X" "$GAP_Y"
+# The gap inside the keyboard view, just above the strip, keeps the key above it.
+expect_char "07-gap-below-comma" "$COMMA_X" "$GAP_Y" ","
+expect_char "08-gap-below-period" "$PERIOD_X" "$GAP_Y" "."
 expect_space "09-gap-below-space" "$SPACE_X" "$GAP_Y"
 expect_123_key "10-gap-below-123" "$LEFT_KEY_X" "$GAP_Y"
 expect_not_space "11-gap-below-enter" "$ENTER_X" "$GAP_Y"
+
+# A panel that covers the keys (the emoji panel) must not let the strip type a space.
+clear_text_box
+type_letter
+BEFORE_EMOJI=$(read_text_box)
+START_EMOJI_OPEN=$(log_line_count)
+mark_step "12-emoji-panel-open"
+"$ADB" shell input tap "$EMOJI_X" "$BOTTOM_ROW_Y"
+sleep 1
+EMOJI_OPEN_LOG=$(log_since "$START_EMOJI_OPEN")
+echo "$EMOJI_OPEN_LOG" > "$OUT/12-emoji-panel-open-logcat.txt"
+if ! grep -q 'KeyboardState: onPressKey' <<< "$EMOJI_OPEN_LOG"; then
+  echo "Emoji key was not pressed" >&2
+  save_failure "emoji-panel-open"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/12-emoji-panel-open.png"
+START_EMOJI_STRIP=$(log_line_count)
+mark_step "12-emoji-panel-strip"
+"$ADB" shell input tap "$SPACE_X" "$STRIP_Y"
+sleep 1
+AFTER_EMOJI=$(read_text_box)
+EMOJI_STRIP_LOG=$(log_since "$START_EMOJI_STRIP")
+echo "$EMOJI_STRIP_LOG" > "$OUT/12-emoji-panel-strip-logcat.txt"
+"$ADB" exec-out screencap -p > "$OUT/12-emoji-panel-strip.png"
+if grep -q 'KeyboardState: onPressKey' <<< "$EMOJI_STRIP_LOG"; then
+  echo "Strip tap under the emoji panel pressed a key" >&2
+  save_failure "emoji-panel-strip"
+  exit 1
+fi
+if [ "$AFTER_EMOJI" != "$BEFORE_EMOJI" ]; then
+  echo "Text box changed after the strip tap under the emoji panel: before=[$BEFORE_EMOJI] after=[$AFTER_EMOJI]" >&2
+  save_failure "emoji-panel-strip"
+  exit 1
+fi
+# Close the emoji panel with its ABC key at the left of its bottom row.
+mark_step "12-emoji-panel-close"
+"$ADB" shell input tap 91 2868
+sleep 1
+"$ADB" shell input tap "$LETTER_X" "$LETTER_Y"
+sleep 0.5
+AFTER_EMOJI_CLOSE=$(read_text_box)
+if [ "${#AFTER_EMOJI_CLOSE}" -ne "$(( ${#AFTER_EMOJI} + 1 ))" ] || [ "${AFTER_EMOJI_CLOSE: -1}" != "e" ]; then
+  echo "Keyboard did not come back after closing the emoji panel: before=[$AFTER_EMOJI] after=[$AFTER_EMOJI_CLOSE]" >&2
+  save_failure "emoji-panel-close"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/12-emoji-panel-closed.png"
+echo "12-emoji-panel-strip: no space typed under the emoji panel (text=[$AFTER_EMOJI])"
+
+expect_held_letter_then_space() {
+  local label="$1"
+  clear_text_box
+  type_letter
+  clear_text_box
+  local before after start_lines tap_log
+  before=$(read_text_box)
+  start_lines=$(log_line_count)
+  mark_step "$label"
+  if [ -z "$TOUCH_DEVICE" ]; then
+    echo "No multi-touch input device found for $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  local x1=$((LETTER_X * 32767 / SCREEN_W))
+  local y1=$((LETTER_Y * 32767 / SCREEN_H))
+  local x2=$((SPACE_X * 32767 / SCREEN_W))
+  local y2=$((STRIP_Y * 32767 / SCREEN_H))
+  # Finger 1 holds the 'e' key (slot 0, tracking id 1); finger 2 taps the middle of the strip
+  # (slot 1, tracking id 2) and lifts before finger 1 lifts.
+  "$ADB" shell "sendevent $TOUCH_DEVICE 3 47 0; sendevent $TOUCH_DEVICE 3 57 1; sendevent $TOUCH_DEVICE 3 53 $x1; sendevent $TOUCH_DEVICE 3 54 $y1; sendevent $TOUCH_DEVICE 1 330 1; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.02; sendevent $TOUCH_DEVICE 3 47 1; sendevent $TOUCH_DEVICE 3 57 2; sendevent $TOUCH_DEVICE 3 53 $x2; sendevent $TOUCH_DEVICE 3 54 $y2; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.02; sendevent $TOUCH_DEVICE 3 47 1; sendevent $TOUCH_DEVICE 3 57 -1; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.2; sendevent $TOUCH_DEVICE 3 47 0; sendevent $TOUCH_DEVICE 3 57 -1; sendevent $TOUCH_DEVICE 1 330 0; sendevent $TOUCH_DEVICE 0 0 0" > "$OUT/$label-sendevent.log" 2>&1 || true
+  sleep 1
+  after=$(read_text_box)
+  tap_log=$(log_since "$start_lines")
+  echo "$tap_log" > "$OUT/$label-logcat.txt"
+  "$ADB" exec-out screencap -p > "$OUT/$label.png"
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "$after" != "e " ] && [ "$after" != "E " ]; then
+    echo "Expected the held letter before the space after $label: before=[$before] after=[$after]" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  echo "$label: held letter typed before the space (before=[$before] after=[$after])"
+}
+
+expect_held_letter_then_space "12-two-finger-held-letter"
 
 # The system's own hide-keyboard button at the left of the strip still works.
 mark_step "13-hide-keyboard-button"
@@ -557,7 +678,8 @@ check_swipe_types_nothing() {
 check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200
 check_swipe_types_nothing "16-app-switch-swipe" 720 3100 720 1700 1500
 
-# Three-button navigation: the system buttons stay below the keyboard and the gap rule still works.
+# Three-button navigation: the system buttons stay below the keyboard and the gap inside the
+# keyboard view still types the key above it.
 mark_step "17-three-button-mode"
 "$ADB" shell settings put secure navigation_mode 0
 "$ADB" shell cmd overlay enable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
@@ -577,8 +699,8 @@ sleep 1
 
 # In three-button mode the keyboard sits above the system navigation bar; the gap above it
 # is still inside the keyboard view.
-expect_space "18-three-button-gap-below-comma" "$COMMA_X" "$GAP_Y"
-expect_space "19-three-button-gap-below-period" "$PERIOD_X" "$GAP_Y"
+expect_char "18-three-button-gap-below-comma" "$COMMA_X" "$GAP_Y" ","
+expect_char "19-three-button-gap-below-period" "$PERIOD_X" "$GAP_Y" "."
 
 # The system's three buttons still work and type nothing.
 clear_text_box

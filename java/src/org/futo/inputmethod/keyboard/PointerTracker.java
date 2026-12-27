@@ -232,6 +232,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         sPointerTrackerQueue.cancelAllPointerTrackers();
     }
 
+    public static void releaseAllNonModifierPointers(final long eventTime) {
+        sPointerTrackerQueue.releaseAllPointersOlderThan(null, eventTime);
+    }
+
     public static void setKeyboardActionListener(final KeyboardActionListener listener) {
         sListener = listener;
     }
