@@ -310,6 +310,22 @@ open_resource_picker() {
   sleep 2
 }
 
+check_last_picker_type() {
+  local expected="$1" label="$2"
+  local line
+  line=$("$ADB" logcat -d -v brief 2>/dev/null | tr -d '\r' | grep "OPEN_DOCUMENT" | grep "PickActivity" | tail -n 1)
+  echo "$label picker intent: $line"
+  if ! echo "$line" | grep -q "typ=$expected "; then
+    fail "$label picker used the wrong type (expected $expected): $line"
+  fi
+}
+
+open_picker_direct() {
+  local type="$1" label="$2"
+  "$ADB" shell am start -W -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t "$type" --eu android.provider.extra.INITIAL_URI "content://com.android.providers.downloads.documents/root/downloads" > "$OUT/start-picker-$label.log" 2>&1 || true
+  sleep 2
+}
+
 check_picker_file() {
   local name="$1" expected="$2" label="$3"
   open_downloads_root "$name" || fail "$name not found in the $label picker"
@@ -464,8 +480,13 @@ sleep 1
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found"
 scroll_tap "Personal dictionary" || fail "Personal dictionary not found"
+"$ADB" logcat -c >/dev/null 2>&1 || true
 tap_text "Import SwiftKey words" 10 || fail "Import SwiftKey words button not found"
 sleep 2
+check_last_picker_type "*/*" "swiftkey"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_picker_direct "*/*" "swiftkey"
 check_picker_file "vocabulary.txt" "enabled" "swiftkey"
 screenshot "01-swiftkey-picker-vocabulary"
 dump_ui "01-swiftkey-picker-vocabulary"
@@ -473,7 +494,14 @@ dump_ui "01-swiftkey-picker-vocabulary"
 sleep 1
 
 # 2. Import resource file picker: vocabulary.txt and the other import types must be selectable.
-open_resource_picker
+open_languages_screen || fail "Languages & Models screen not found"
+"$ADB" logcat -c >/dev/null 2>&1 || true
+tap_text "Import resource file" 10 || fail "Import resource file button not found"
+sleep 2
+check_last_picker_type "*/*" "resource"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_picker_direct "*/*" "resource"
 for f in vocabulary.txt dynamic.lm unusable.dat test.dict voice.bin model.gguf theme.zip backup.backup; do
   check_picker_file "$f" "enabled" "resource"
 done
@@ -486,8 +514,13 @@ sleep 1
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found for model list"
 scroll_tap "Transformer Models" || fail "Transformer Models not found"
+"$ADB" logcat -c >/dev/null 2>&1 || true
 scroll_tap "Import from file" || fail "Import from file button not found"
 sleep 2
+check_last_picker_type "*/*" "model-list"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_picker_direct "*/*" "model-list"
 check_picker_file "vocabulary.txt" "enabled" "model-list"
 screenshot "03-model-list-picker-vocabulary"
 dump_ui "03-model-list-picker-vocabulary"
