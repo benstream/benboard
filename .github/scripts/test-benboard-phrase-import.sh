@@ -313,7 +313,9 @@ select_files() {
   open_downloads_root "$first" || fail "$first not found in the picker"
   local coords
   coords=$(python3 "$UI" wait_exact "$first" 5) || fail "$first coordinates not found"
-  "$ADB" shell input swipe $coords $coords 1000
+  "$ADB" shell input motionevent DOWN $coords
+  sleep 1.5
+  "$ADB" shell input motionevent UP $coords
   sleep 1
   local name
   for name in "$@"; do
@@ -323,7 +325,7 @@ select_files() {
   done
   screenshot "picker-selected"
   local btn
-  for btn in "Open" "Select" "Done" "OK"; do
+  for btn in "Open" "Select" "Done" "OK" "Add"; do
     if coords=$(python3 "$UI" wait_exact "$btn" 2); then
       "$ADB" shell input tap $coords
       sleep 2
@@ -402,42 +404,70 @@ open_text_box() {
   sleep 1
 }
 
-dump_suggestions() {
-  local label="$1"
-  dump_ui "suggestions-$label"
-  python3 - "$OUT/suggestions-$label.xml" > "$OUT/suggestions-$label.txt" <<'PY' || true
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception:
-    sys.exit(0)
-for node in root.iter("node"):
-    text = node.attrib.get("text", "")
-    if text:
-        print(node.attrib.get("bounds", ""), repr(text))
-PY
+tap_suggestion_slot() {
+  local slot="$1" x
+  case "$slot" in
+    1) x=300;;
+    2) x=720;;
+    3) x=1140;;
+  esac
+  "$ADB" shell input tap "$x" 2160
+  sleep 0.8
 }
 
-assert_suggestion() {
-  local word="$1" label="$2"
-  if ! python3 "$UI" has_text "$word" 10; then
-    dump_suggestions "missing-$label"
-    screenshot "missing-suggestion-$label"
-    fail "expected suggestion $word after $label"
-  fi
-  dump_suggestions "present-$label"
-  echo "suggestion $word present after $label"
+suggestion_slot_text() {
+  local context="$1" slot="$2"
+  clear_text_box
+  type_word "$context"
+  press_space
+  sleep 2
+  tap_suggestion_slot "$slot"
+  sleep 0.8
+  read_text_box
 }
 
-assert_no_suggestion() {
-  local word="$1" label="$2"
-  if python3 "$UI" has_text "$word" 3; then
-    dump_suggestions "unexpected-$label"
-    screenshot "unexpected-suggestion-$label"
-    fail "unexpected suggestion $word after $label"
+assert_slot_contains() {
+  local context="$1" slot="$2" word="$3" label="$4"
+  local text
+  text=$(suggestion_slot_text "$context" "$slot")
+  echo "slot $slot after $context ($label): [$text]"
+  if ! printf '%s' "$text" | grep -q "$word"; then
+    screenshot "missing-$label-slot$slot"
+    fail "expected $word in suggestion slot $slot after $context ($label), got [$text]"
   fi
-  dump_suggestions "absent-$label"
-  echo "suggestion $word absent after $label"
+}
+
+assert_no_slot_contains() {
+  local context="$1" slot="$2" word="$3" label="$4"
+  local text
+  text=$(suggestion_slot_text "$context" "$slot")
+  echo "slot $slot after $context ($label): [$text]"
+  if printf '%s' "$text" | grep -q "$word"; then
+    screenshot "unexpected-$label-slot$slot"
+    fail "unexpected $word in suggestion slot $slot after $context ($label), got [$text]"
+  fi
+}
+
+assert_no_slot_any() {
+  local context="$1" word="$2" label="$3" slot
+  for slot in 1 2 3; do
+    assert_no_slot_contains "$context" "$slot" "$word" "$label"
+  done
+}
+
+disable_autocorrection() {
+  open_settings_home
+  tap_text "Text Prediction" 10 || fail "Text Prediction not found"
+  local state
+  state=$(python3 "$UI" checked "Auto-correction" 5) || state="unknown"
+  echo "auto-correction before: $state"
+  if [ "$state" = "true" ]; then
+    tap_text "Auto-correction" 5 || fail "Auto-correction toggle not found"
+    sleep 1
+  fi
+  state=$(python3 "$UI" checked "Auto-correction" 5) || state="unknown"
+  echo "auto-correction after: $state"
+  [ "$state" = "false" ] || fail "auto-correction did not turn off"
 }
 
 # Generate the made-up SwiftKey files.
@@ -523,6 +553,9 @@ for f in vocabulary.txt dynamic.lm damaged.lm old.lm; do
 done
 sleep 2
 
+# Turn off auto-correction so the made-up context words are committed as typed.
+disable_autocorrection
+
 # 1. Before import: the made-up phrases are not predicted.
 open_text_box
 clear_text_box
@@ -530,13 +563,13 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "01-before-import-zqxalpha"
-assert_no_suggestion "zqxbeta" "before-import"
+assert_no_slot_any "zqxalpha" "zqxbeta" "before-import"
 clear_text_box
 type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "02-before-import-zqxgamma"
-assert_no_suggestion "zqxdelta" "before-import"
+assert_no_slot_any "zqxgamma" "zqxdelta" "before-import"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -566,7 +599,7 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "05-after-import-zqxalpha"
-assert_suggestion "zqxbeta" "after-import"
+assert_slot_contains "zqxalpha" 1 "zqxbeta" "after-import"
 clear_text_box
 type_word "zqxepsilon"
 press_space
@@ -574,13 +607,13 @@ type_word "zqxzeta"
 press_space
 sleep 2
 screenshot "06-after-import-trigram"
-assert_suggestion "zqxeta" "after-import-trigram"
+assert_slot_contains "zqxepsilon zqxzeta" 1 "zqxeta" "after-import-trigram"
 clear_text_box
 type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "07-after-import-zqxgamma"
-assert_suggestion "zqxdelta" "after-import"
+assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-import"
 clear_text_box
 
 # 4. Typing the phrase strengthens it and keeps it predicted.
@@ -594,7 +627,7 @@ type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "08-after-typing-phrase"
-assert_suggestion "zqxdelta" "after-typing-phrase"
+assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-typing-phrase"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -639,13 +672,13 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "12-after-undo-zqxalpha"
-assert_no_suggestion "zqxbeta" "after-undo"
+assert_no_slot_any "zqxalpha" "zqxbeta" "after-undo"
 clear_text_box
 type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "13-after-undo-zqxgamma"
-assert_suggestion "zqxdelta" "after-undo-typed"
+assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-undo-typed"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -667,7 +700,7 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "16-restored-zqxalpha"
-assert_suggestion "zqxbeta" "after-restore"
+assert_slot_contains "zqxalpha" 1 "zqxbeta" "after-restore"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
