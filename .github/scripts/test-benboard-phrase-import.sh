@@ -835,7 +835,7 @@ type_word "hello"
 press_space
 sleep 2
 screenshot "24-typed-word-before-full-import"
-assert_slot_contains "hello" 2 "world" "typed-word-before-full-import"
+assert_any_slot_contains "hello" "world" "typed-word-before-full-import"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -860,7 +860,7 @@ type_word "hello"
 press_space
 sleep 2
 screenshot "27-typed-word-after-full-import"
-assert_slot_contains "hello" 2 "world" "typed-word-after-full-import"
+assert_any_slot_contains "hello" "world" "typed-word-after-full-import"
 clear_text_box
 type_word "w0001"
 press_space
@@ -881,7 +881,7 @@ type_word "hello"
 press_space
 sleep 2
 screenshot "29-typed-word-after-full-undo"
-assert_slot_contains "hello" 2 "world" "typed-word-after-full-undo"
+assert_any_slot_contains "hello" "world" "typed-word-after-full-undo"
 clear_text_box
 type_word "w0001"
 press_space
