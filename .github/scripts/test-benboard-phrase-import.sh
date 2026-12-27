@@ -622,8 +622,8 @@ BACKUP_NAME=$(basename "$BACKUP_PATH")
 echo "exported backup: $BACKUP_PATH"
 "$ADB" pull "$BACKUP_PATH" "$OUT/backup.zip" > "$OUT/pull-backup.log" 2>&1 || fail "could not pull backup"
 unzip -l "$OUT/backup.zip" > "$OUT/backup-contents.txt"
-grep -q "swiftkeyimport/en_US.json" "$OUT/backup-contents.txt" || fail "backup missing the SwiftKey import record"
-grep -q "userdict/UserHistoryDictionary.en_US/" "$OUT/backup-contents.txt" || fail "backup missing the learned history"
+grep -q "swiftkeyimport/en_us.json" "$OUT/backup-contents.txt" || fail "backup missing the SwiftKey import record"
+grep -q "userdict/UserHistoryDictionary.en_US.dict/" "$OUT/backup-contents.txt" || fail "backup missing the learned history"
 echo "backup contains the SwiftKey import record and learned history"
 
 # 6. Remove imported words and phrases.
