@@ -147,6 +147,8 @@ class Ver4PatriciaTriePolicy : public DictionaryStructureWithBufferPolicy {
     mutable bool mIsCorrupted;
 
     int getShortcutPositionOfWord(const int wordId) const;
+
+    bool ensureUnigramEntry(const CodePointArrayView wordCodePoints, const int timestamp);
 };
 } // namespace latinime
 #endif // LATINIME_VER4_PATRICIA_TRIE_POLICY_H

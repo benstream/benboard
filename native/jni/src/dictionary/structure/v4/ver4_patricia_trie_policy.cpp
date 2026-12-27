@@ -443,6 +443,21 @@ bool Ver4PatriciaTriePolicy::adjustNgramEntryCount(const NgramContext *const ngr
                 wordCodePoints.size());
         return false;
     }
+    if (delta > 0) {
+        if (!ensureUnigramEntry(wordCodePoints, timestamp)) {
+            return false;
+        }
+        if (ngramContext != nullptr && ngramContext->isValid()) {
+            for (size_t i = 1; i <= ngramContext->getPrevWordCount(); ++i) {
+                const CodePointArrayView prevWordCodePoints =
+                        ngramContext->getNthPrevWordCodePoints(i);
+                if (prevWordCodePoints.size() > 0
+                        && !ensureUnigramEntry(prevWordCodePoints, timestamp)) {
+                    return false;
+                }
+            }
+        }
+    }
     const int wordId = getWordId(wordCodePoints, false /* forceLowerCaseSearch */);
     if (wordId == NOT_A_WORD_ID) {
         return false;
@@ -459,6 +474,17 @@ bool Ver4PatriciaTriePolicy::adjustNgramEntryCount(const NgramContext *const ngr
     }
     return mBuffers->getMutableLanguageModelDictContent()->adjustEntryCount(WordIdArrayView(), wordId,
             delta, timestamp, &mEntryCounters);
+}
+
+bool Ver4PatriciaTriePolicy::ensureUnigramEntry(const CodePointArrayView wordCodePoints,
+        const int timestamp) {
+    if (getWordId(wordCodePoints, false /* forceLowerCaseSearch */) != NOT_A_WORD_ID) {
+        return true;
+    }
+    const UnigramProperty unigramProperty(false /* representsBeginningOfSentence */,
+            false /* isNotAWord */, false /* isBlacklisted */, false /* isPossiblyOffensive */,
+            NOT_A_PROBABILITY, HistoricalInfo(timestamp, 0 /* level */, 0 /* count */));
+    return addUnigramEntry(wordCodePoints, &unigramProperty);
 }
 
 bool Ver4PatriciaTriePolicy::flush(const char *const filePath) {
