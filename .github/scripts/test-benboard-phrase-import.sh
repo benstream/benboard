@@ -366,10 +366,12 @@ tap_suggestion_slot() {
 }
 
 suggestion_slot_text() {
-  local context="$1" slot="$2"
+  local context="$1" slot="$2" word
   clear_text_box
-  type_word "$context"
-  press_space
+  for word in $context; do
+    type_word "$word"
+    press_space
+  done
   sleep 2
   tap_suggestion_slot "$slot"
   sleep 0.8
