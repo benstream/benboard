@@ -322,7 +322,7 @@ check_last_picker_type() {
 
 open_picker_direct() {
   local type="$1" label="$2"
-  "$ADB" shell am start -W -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t "$type" --eu android.provider.extra.INITIAL_URI "content://com.android.providers.downloads.documents/root/downloads" > "$OUT/start-picker-$label.log" 2>&1 || true
+  "$ADB" shell am start -W -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t "'$type'" --eu android.provider.extra.INITIAL_URI "content://com.android.providers.downloads.documents/root/downloads" > "$OUT/start-picker-$label.log" 2>&1 || true
   sleep 2
 }
 
