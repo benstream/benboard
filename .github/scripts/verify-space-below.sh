@@ -504,6 +504,18 @@ if ! wait_keyboard_visible "after-ime-switcher"; then
 fi
 
 # Swipes from the bottom edge go to the system and type nothing.
+wait_launcher_resumed() {
+  local label="$1"
+  for i in $(seq 1 20); do
+    if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+      echo "Launcher resumed for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 check_swipe_types_nothing() {
   local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6"
   clear_text_box
@@ -522,7 +534,7 @@ check_swipe_types_nothing() {
     save_failure "$label"
     exit 1
   fi
-  if ! "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+  if ! wait_launcher_resumed "$label"; then
     echo "Bottom swipe $label did not leave the activity" >&2
     save_failure "$label"
     exit 1
@@ -584,7 +596,7 @@ if grep -q 'KeyboardState: onPressKey' <<< "$LOG_3BUTTON"; then
   save_failure "three-button-home"
   exit 1
 fi
-if ! "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+if ! wait_launcher_resumed "three-button-home"; then
   echo "Three-button home tap did not go home" >&2
   save_failure "three-button-home"
   exit 1
