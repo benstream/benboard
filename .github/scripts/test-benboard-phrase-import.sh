@@ -193,6 +193,18 @@ tap_exact() {
   sleep 1
 }
 
+tap_low() {
+  local text="$1" timeout="${2:-20}" coords
+  if ! coords=$(python3 "$UI" wait_low "$text" "$timeout"); then
+    echo "UI text not found: $text" >&2
+    dump_ui "ui-fail-$(echo "$text" | tr ' /' '__')"
+    screenshot "fail-$(echo "$text" | tr ' /' '__')"
+    return 1
+  fi
+  "$ADB" shell input tap $coords
+  sleep 1
+}
+
 scroll_tap() {
   local text="$1" coords
   for i in $(seq 1 8); do
@@ -507,7 +519,8 @@ write_model("dynamic.lm", terms, tree)
 
 # undo.lm: a bigram whose entry is also the parent of a typed trigram.
 undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"]
-write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])])])
+write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])]),
+    ("starter01", 12, [("starter02", 12, [("zqxa", 12, [])])])])
 
 # typed.lm: just the words used by the typed phrases in the cleanup test.
 write_model("typed.lm", [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"], [])
@@ -789,9 +802,23 @@ sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "undo.lm")"
 python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
-python3 "$UI" has_text "Found 1 phrase in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
-tap_text "Add 5 words and 1 phrase" 10 || fail "undo.lm confirm button not found"
-python3 "$UI" has_text "Added 1 phrase." 30 || fail "undo.lm phrase not added"
+python3 "$UI" has_text "Found 2 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
+tap_text "Add 5 words and 2 phrases" 10 || fail "undo.lm confirm button not found"
+python3 "$UI" has_text "Added 5 words." 30 || fail "undo.lm words not added"
+python3 "$UI" has_text "Added 2 phrases." 5 || fail "undo.lm phrases not added"
+tap_text "Undo import" 10 || fail "undo import button not found"
+python3 "$UI" has_text "Remove imported words and phrases?" 10 || fail "undo confirm dialog not shown"
+tap_low "Undo import" 10 || fail "undo confirm button not found"
+python3 "$UI" has_text "Removed 5 imported words." 20 || fail "undo removed word count not shown"
+python3 "$UI" has_text "Removed 2 imported phrases." 5 || fail "undo removed phrase count does not match the menu"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+open_import_activity "$(file_uri "undo.lm")"
+python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
+python3 "$UI" has_text "Found 2 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
+tap_text "Add 5 words and 2 phrases" 10 || fail "undo.lm confirm button not found"
+python3 "$UI" has_text "Added 5 words." 30 || fail "undo.lm words not added"
+python3 "$UI" has_text "Added 2 phrases." 5 || fail "undo.lm phrases not added"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 set_autocorrection true
@@ -835,6 +862,7 @@ clear_text_box
 sleep 1
 open_personal_dictionary
 python3 "$UI" has_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not found"
+python3 "$UI" has_text "5 words, 2 phrases" 5 || fail "undo.lm remove menu counts not shown"
 tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
 tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 2

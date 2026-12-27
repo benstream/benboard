@@ -458,6 +458,7 @@ fun undoSwiftKeyImport(
         removedWords = UserDictionaryIO(context).removeImported(targetLocale)
     }
     val entries = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale)
+    val contextKeys = SwiftKeyPhraseImportStore.loadContextKeys(context, targetLocale)
     var removedPhrases = 0
     if (entries.isNotEmpty()) {
         val locale = localeFromString(targetLocale)
@@ -474,7 +475,8 @@ fun undoSwiftKeyImport(
             val chunk = adjustments.subList(index, end)
             dict.adjustNgramEntryCounts(chunk, timestamp)
             for (i in chunk.indices) {
-                if (chunk[i].words.size >= 2) removedPhrases++
+                val words = chunk[i].words
+                if (words.size >= 2 && words.toList() !in contextKeys) removedPhrases++
             }
             index = end
             onProgress(index, adjustments.size)
