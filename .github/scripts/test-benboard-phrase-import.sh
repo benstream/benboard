@@ -1000,10 +1000,11 @@ sleep 1
 sleep 3
 "$ADB" wait-for-device
 NEW_EPOCH=$(( $(date +%s) + 10800 ))
-"$ADB" shell "date -u -s @$NEW_EPOCH" > "$OUT/clock-set.log" 2>&1 || true
+POSIX_TIME=$(date -u -d '+3 hours' '+%m%d%H%M%Y.%S')
+"$ADB" shell "date -u $POSIX_TIME" > "$OUT/clock-set.log" 2>&1 || true
 NOW=$("$ADB" shell date +%s | tr -d '\r')
 if [ "${NOW:-0}" -lt "$NEW_EPOCH" ]; then
-  "$ADB" shell "date -u -s $(date -u -d '+3 hours' '+%m%d%H%M%Y.%S')" >> "$OUT/clock-set.log" 2>&1 || true
+  "$ADB" shell "date $POSIX_TIME" >> "$OUT/clock-set.log" 2>&1 || true
   NOW=$("$ADB" shell date +%s | tr -d '\r')
 fi
 echo "emulator clock now ${NOW:-unknown}, wanted at least $NEW_EPOCH"
