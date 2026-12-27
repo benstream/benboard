@@ -314,7 +314,7 @@ class SwiftKeyLanguageModelTest {
             nodes++
             for (j in 1..200) {
                 if (i == j) continue
-                if (bigrams >= 14_999) break
+                if (bigrams >= 14_998) break
                 trie.write(node(74 + j, 2))
                 nodes++
                 trie.write(zero)
@@ -322,13 +322,13 @@ class SwiftKeyLanguageModelTest {
             }
             trie.write(zero)
         }
-        trie.write(node(74 + 1, 1))
+        trie.write(node(1, 1))
         nodes++
-        trie.write(node(74 + 200, 1))
+        trie.write(node(2, 1))
         nodes++
-        trie.write(node(74 + 199, 1))
+        trie.write(node(3, 1))
         nodes++
-        trie.write(node(74 + 198, 1))
+        trie.write(node(75, 1))
         nodes++
         trie.write(zero)
         trie.write(zero)
@@ -337,10 +337,10 @@ class SwiftKeyLanguageModelTest {
         val model = parse(buildModel(terms, trie.toByteArray(), nodes)).model!!
         val plan = planSwiftKeyPhraseImport(model, emptyMap())
 
-        assertEquals(15_000, plan.phrasesFound)
-        assertEquals(14_999, plan.phrases.size)
+        assertEquals(14_999, plan.phrasesFound)
+        assertEquals(14_998, plan.phrases.size)
         assertEquals(1, plan.leftOutPhrases)
-        assertTrue(plan.phrases.none { it.words == listOf("w001", "w200", "w199", "w198") })
+        assertTrue(plan.phrases.none { it.words == listOf("starter01", "starter02", "starter03", "w001") })
     }
 
     private fun chainModel(prefix: String, words: Int): SwiftKeyLanguageModel {
