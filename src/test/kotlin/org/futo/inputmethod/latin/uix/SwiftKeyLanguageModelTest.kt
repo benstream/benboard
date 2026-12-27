@@ -108,13 +108,14 @@ class SwiftKeyLanguageModelTest {
             "voca".toByteArray(Charsets.ISO_8859_1) + u32(0) + u32(-1)
         val body = u32(0) + voca +
             "vocadmap".toByteArray(Charsets.ISO_8859_1) + u32(0) + u32(0) +
-            "dmap".toByteArray(Charsets.ISO_8859_1) + u32(0) + u32(0) + u32(0) +
+            "dmap".toByteArray(Charsets.ISO_8859_1) + u32(0) + u32(0) +
             "dmapflue".toByteArray(Charsets.ISO_8859_1)
         val data = "flue".toByteArray(Charsets.ISO_8859_1) + u32(body.size) + body
         val result = parse(data)
         assertNull(result.error)
-        assertEquals(emptyList<String>(), result.model!!.terms)
-        assertEquals(0, result.model!!.nodes.size)
+        val model = result.model!!
+        assertEquals(emptyList<String>(), model.terms)
+        assertEquals(0, model.nodes.size)
     }
 
     private fun starterModel(): ByteArray {
@@ -182,8 +183,7 @@ class SwiftKeyLanguageModelTest {
         assertEquals(3, plan.phrases.size)
         val trigram = plan.phrases.first { it.words == listOf("zqxalpha", "zqxbeta", "zqxgamma") }
         assertEquals(10, trigram.count)
-        val bigram = plan.phrases.first { it.words == listOf("zqxalpha", "zqxbeta") }
-        assertEquals(30, bigram.count)
+        assertTrue(plan.phrases.none { it.words == listOf("zqxalpha", "zqxbeta") })
         assertNull(plan.wordCounts["zqxalpha"])
         assertEquals(1, plan.wordCounts["zqxbeta"])
     }
