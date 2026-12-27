@@ -249,14 +249,26 @@ fun planSwiftKeyPhraseImport(
     )
 }
 
+private fun chainEntries(words: List<String>): Map<Int, List<List<String>>> {
+    val result = HashMap<Int, MutableList<List<String>>>()
+    val length = words.size
+    for (level in 1 until length - 1) {
+        result.getOrPut(level) { ArrayList() }.add(
+            words.subList(length - 2 - level, length - 1).reversed()
+        )
+    }
+    result.getOrPut(length - 1) { ArrayList() }.add(
+        words.subList(0, length - 1).reversed() + words[length - 1]
+    )
+    return result
+}
+
 private fun entriesFor(words: List<String>): Map<Int, List<List<String>>> {
     val result = HashMap<Int, MutableList<List<String>>>()
     for (length in 2..words.size) {
-        result.getOrPut(length - 1) { ArrayList() }.add(words.take(length))
-    }
-    for (length in 2 until words.size) {
-        val reversed = words.subList(words.size - 1 - length, words.size - 1).reversed().toList()
-        result.getOrPut(length - 1) { ArrayList() }.add(reversed)
+        for ((level, entries) in chainEntries(words.subList(0, length))) {
+            result.getOrPut(level) { ArrayList() }.addAll(entries)
+        }
     }
     return result
 }

@@ -541,11 +541,11 @@ for i in range(1, 4997):
         large_bigrams.setdefault(i, []).append(i + d)
 large_trigrams = {}
 for i in range(1, 4999):
-    for t in ((i, i + 1, i + 2), (i, i + 1, i + 3), (i, i + 2, i + 3)):
+    for t in ((i, i + 1, i + 2), (i, i + 2, i + 3), (i, i + 3, i + 4)):
         large_trigrams.setdefault((t[0], t[1]), []).append(t[2])
 large_quads = {}
 for i in range(1, 4998):
-    for q in ((i, i + 1, i + 2, i + 3), (i, i + 1, i + 2, i + 4), (i, i + 1, i + 3, i + 4)):
+    for q in ((i, i + 1, i + 2, i + 3), (i, i + 1, i + 2, i + 4), (i, i + 2, i + 3, i + 4)):
         large_quads.setdefault((q[0], q[1], q[2]), []).append(q[3])
 large_tree = []
 for i in range(1, 5001):
@@ -984,12 +984,12 @@ open_personal_dictionary
 open_import_activity "$(file_uri "large.lm")"
 python3 "$UI" has_text "Found 5000 words in dynamic.lm." 30 || fail "large.lm word count not shown"
 python3 "$UI" has_text "Found 49960 phrases in dynamic.lm." 5 || fail "large.lm phrase count not shown"
-python3 "$UI" has_text "Left out 24962 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
+python3 "$UI" has_text "Left out 28533 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
 screenshot "32-large-import-confirm"
 LARGE_START=$(date +%s)
-tap_text "Add 5000 words and 24998 phrases" 10 || fail "large.lm confirm button not found"
+tap_text "Add 5000 words and 21427 phrases" 10 || fail "large.lm confirm button not found"
 python3 "$UI" has_text "Added 5000 words." 300 || fail "large.lm words not added"
-python3 "$UI" has_text "Added 24998 phrases." 60 || fail "large.lm phrases not added"
+python3 "$UI" has_text "Added 21427 phrases." 60 || fail "large.lm phrases not added"
 LARGE_END=$(date +%s)
 echo "large import took $((LARGE_END - LARGE_START)) seconds"
 screenshot "33-large-import-done"
