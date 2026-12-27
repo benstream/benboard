@@ -305,24 +305,31 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-disabled: true
 
-      - name: Download benboard APK
-        uses: actions/download-artifact@v4
-        with:
-          name: benboard
-          path: dist
-
-      - name: Install emulator packages
+      - name: Install Android SDK and emulator packages
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64"
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64"
+
+      - name: Build x86_64 test APK
+        env:
+          BENBOARD_ABI: x86_64
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: ./gradlew assembleSwiftkeyDebug --stacktrace
+
+      - name: Collect x86_64 test APK
+        run: |
+          mkdir -p dist
+          cp build/outputs/apk/swiftkey/debug/*.apk dist/benboard-x86_64.apk
+          ls -lh dist/benboard-x86_64.apk
 
       - name: Verify space below the space bar
         id: space_below
         env:
+          BENBOARD_APK: dist/benboard-x86_64.apk
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
