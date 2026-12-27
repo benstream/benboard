@@ -22,6 +22,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 ### Fixed
 
 - Live dictation is much less likely to replace words it got right with a short phrase you didn't say. When a later recognition of the same speech loses most of the words on screen, the app tries once more and keeps the words shown if the new result still doesn't fit.
+- **Settings > Languages & Models > Import resource file** used to grey out `vocabulary.txt`, so SwiftKey's word list could only be picked from **Personal dictionary**. It now accepts text files too. Files benboard cannot use now say what it can import.
 
 ## 1.0
 

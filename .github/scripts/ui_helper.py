@@ -135,9 +135,44 @@ def checked_state(node, xml):
     return None
 
 
+def find_file_node(xml, name):
+    for node in parse(xml):
+        if (node.get("text") or "") == name:
+            return node
+    for node in parse(xml):
+        if name in (node.get("content-desc") or ""):
+            return node
+    return None
+
+
+def file_state(xml, name):
+    node = find_file_node(xml, name)
+    if node is None:
+        return "missing"
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return "unknown"
+    parents = {child: parent for parent in root.iter() for child in parent}
+    cur = node
+    saw_enabled = False
+    saw_clickable = False
+    while cur is not None:
+        if cur.get("enabled") == "false":
+            return "disabled"
+        if cur.get("enabled") == "true":
+            saw_enabled = True
+        if cur.get("clickable") == "true":
+            saw_clickable = True
+        cur = parents.get(cur)
+    if saw_enabled or saw_clickable:
+        return "enabled"
+    return "unknown"
+
+
 def main():
     if len(sys.argv) < 3:
-        print("usage: ui_helper.py <wait|wait_text|wait_exact|has|has_text|has_exact|checked|class|class_left> <text> [timeout]", file=sys.stderr)
+        print("usage: ui_helper.py <wait|wait_text|wait_exact|has|has_text|has_exact|checked|file_state|class|class_left> <text> [timeout]", file=sys.stderr)
         return 2
     cmd = sys.argv[1]
     text = sys.argv[2]
@@ -173,6 +208,18 @@ def main():
             return 1
         print(state)
         return 0
+    elif cmd == "file_state":
+        deadline = time.time() + timeout
+        while True:
+            xml = dump()
+            state = file_state(xml, text)
+            if state != "missing":
+                print(state)
+                return 0
+            if time.time() >= deadline:
+                print("missing")
+                return 1
+            time.sleep(1)
     else:
         print(f"unknown command: {cmd}", file=sys.stderr)
         return 2
