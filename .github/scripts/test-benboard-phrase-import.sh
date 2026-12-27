@@ -495,9 +495,9 @@ PY
 enable_ime
 warmup_keyboard
 
-# Copy the test files into the app's own external files folder through run-as,
+# Copy the test files into the app's own internal files folder through run-as,
 # so the import activity can read them without a DocumentsUI picker tap.
-APP_FILES="/sdcard/Android/data/$PACKAGE/files"
+APP_FILES="/data/data/$PACKAGE/files"
 "$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES" >/dev/null 2>&1 || true
 for f in vocabulary.txt dynamic.lm damaged.lm old.lm; do
   "$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/$f'" < "$FILES/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
