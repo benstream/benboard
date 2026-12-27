@@ -8,7 +8,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 ### Fixed
 
-- Tapping the empty space below the bottom row of keys, between the comma and period keys, now types a space instead of doing nothing. On stock Android 13 and later, this also covers the strip under the keyboard between the system's own buttons.
+- Tapping the empty space below the bottom row of keys, between the comma and period keys, now types a space instead of a comma or period. On stock Android 13 and later, this also covers the strip under the keyboard between the system's own buttons.
 - Live dictation is much less likely to replace words it got right with a short phrase you didn't say. When a later recognition of the same speech loses most of the words on screen, the app tries once more and keeps the words shown if the new result still doesn't fit.
 - **Settings > Languages & Models > Import resource file** used to grey out `vocabulary.txt`, so SwiftKey's word list could only be picked from **Personal dictionary**. It now accepts text files too. Files benboard cannot use now say what it can import, and `dynamic.lm` points to `vocabulary.txt`.
 
