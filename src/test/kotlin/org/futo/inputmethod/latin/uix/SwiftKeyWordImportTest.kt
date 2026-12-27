@@ -238,6 +238,15 @@ class SwiftKeyWordImportTest {
     }
 
     @Test
+    fun detectsDynamicLmFileName() {
+        assertTrue(isSwiftKeyTypingModelFileName("dynamic.lm"))
+        assertTrue(isSwiftKeyTypingModelFileName("DYNAMIC.LM"))
+        assertFalse(isSwiftKeyTypingModelFileName("vocabulary.txt"))
+        assertFalse(isSwiftKeyTypingModelFileName("dynamic.lm.txt"))
+        assertFalse(isSwiftKeyTypingModelFileName(null))
+    }
+
+    @Test
     fun usableWordRules() {
         assertTrue(isUsableWord("Kolkata"))
         assertTrue(isUsableWord("O'Brien"))

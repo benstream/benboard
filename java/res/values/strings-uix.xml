@@ -377,12 +377,12 @@
     <string name="file_kind_voice_input_model">Voice Input Model</string>
     <string name="file_kind_transformer_model">Transformer Model</string>
     <string name="file_kind_dictionary">Dictionary</string>
-    <string name="file_kind_invalid_file">Invalid file</string>
+    <string name="file_kind_invalid_file">Unsupported file</string>
     <string name="file_kind_cfg_backup">Configuration Backup</string>
     <string name="resource_importer_import_title">Import - %1$s</string>
     <string name="resource_importer_error_wordlist_1">Error: This file appears to be a source wordlist (_wordlist.combined) instead of a compiled dictionary (.dict) file.</string>
     <string name="resource_importer_error_wordlist_2">Please download the compiled dictionary file, not the wordlist. If you made this wordlist yourself, compile it externally using dicttool.</string>
-    <string name="resource_importer_error_invalid_fiile">Error: This file could not be recognized. It may be invalid or it may have been corrupted. Try re-downloading it, or try a different file.</string>
+    <string name="resource_importer_error_invalid_fiile">benboard cannot use this file. Supported files include a compiled dictionary (.dict), a voice input model (.bin), a transformer model (.gguf), a custom theme (.zip), a settings backup (.backup), or SwiftKey\'s vocabulary.txt.</string>
     <string name="resource_importer_cancel_button">Cancel</string>
     <string name="resource_importer_import_button">Import</string>
     <string name="resource_importer_file_info">File information: %1$s</string>
