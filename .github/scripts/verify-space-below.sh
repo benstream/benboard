@@ -556,15 +556,16 @@ expect_held_letter_then_space() {
   local y1=$((LETTER_Y * 32767 / SCREEN_H))
   local x2=$((SPACE_X * 32767 / SCREEN_W))
   local y2=$((STRIP_Y * 32767 / SCREEN_H))
-  # Finger 1 holds the 'e' key (slot 0, tracking id 1); finger 2 taps the middle of the strip
-  # (slot 1, tracking id 2) and lifts before finger 1 lifts. All events go in one console
-  # command so the hold stays well under the long-press timeout.
+  # Finger 1 holds the 'e' key (slot 0); finger 2 taps the middle of the strip (slot 1) and
+  # lifts before finger 1 lifts. Pressure and touch size match the emulator's own finger
+  # events; all events go in one console command so the hold stays under the long-press
+  # timeout.
   local out
   out=$("$ADB" emu event send \
-    "3:47:0" "3:57:1" "3:53:$x1" "3:54:$y1" "1:330:1" "0:0:0" \
-    "3:47:1" "3:57:2" "3:53:$x2" "3:54:$y2" "0:0:0" \
-    "3:47:1" "3:57:-1" "0:0:0" \
-    "3:47:0" "3:57:-1" "1:330:0" "0:0:0" 2>&1 | tr -d '\r')
+    "3:47:0" "3:57:0" "3:58:1024" "3:53:$x1" "3:54:$y1" "3:48:1280" "3:49:1280" "3:55:0" "0:0:0" \
+    "3:47:1" "3:57:1" "3:58:1024" "3:53:$x2" "3:54:$y2" "3:48:1280" "3:49:1280" "3:55:0" "0:0:0" \
+    "3:47:1" "3:58:0" "3:57:-1" "0:0:0" \
+    "3:47:0" "3:58:0" "3:57:-1" "0:0:0" 2>&1 | tr -d '\r')
   echo "$out" > "$OUT/$label-event-send.log"
   if ! grep -q 'OK' <<< "$out"; then
     echo "Emulator event send failed for $label: $out" >&2
