@@ -89,11 +89,9 @@ class SpaceBelowHitAreaTest {
 
     @Test
     fun fallsBackToSpaceKeyEdgesWhenCommaOrPeriodIsMissing() {
-        val space = swiftKeyBottomRow(includeComma = false, includePeriod = false)
-            .first { it.code == Constants.CODE_SPACE }
-        val area = SpaceBelowHitArea.compute(
-            swiftKeyBottomRow(includeComma = false, includePeriod = false)
-        )!!
+        val keys = swiftKeyBottomRow(includeComma = false, includePeriod = false)
+        val space = keys.first { it.code == Constants.CODE_SPACE }
+        val area = SpaceBelowHitArea.compute(keys)!!
 
         assertEquals(space.drawX, area.left)
         assertEquals(space.drawX + space.drawWidth, area.right)
