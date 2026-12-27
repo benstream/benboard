@@ -273,9 +273,6 @@ open_resource_picker() {
 
 open_downloads_root() {
   local target="$1"
-  if python3 "$UI" has_text "$target" 3; then
-    return 0
-  fi
   tap_text "Show roots" 3 || tap_text "Open navigation drawer" 3 || true
   sleep 1
   tap_text "Downloads" 5 || true
@@ -313,9 +310,7 @@ select_files() {
   open_downloads_root "$first" || fail "$first not found in the picker"
   local coords
   coords=$(python3 "$UI" wait_exact "$first" 5) || fail "$first coordinates not found"
-  "$ADB" shell input motionevent DOWN $coords
-  sleep 1.5
-  "$ADB" shell input motionevent UP $coords
+  "$ADB" shell input swipe $coords $coords 2000
   sleep 1
   local name
   for name in "$@"; do
@@ -369,7 +364,7 @@ key_x() {
   case "$1" in
     q) echo 62;; w) echo 206;; e) echo 350;; r) echo 494;; t) echo 638;; y) echo 782;; u) echo 926;; i) echo 1070;; o) echo 1214;; p) echo 1358;;
     a) echo 134;; s) echo 278;; d) echo 422;; f) echo 566;; g) echo 710;; h) echo 854;; j) echo 998;; k) echo 1142;; l) echo 1286;;
-    z) echo 206;; x) echo 350;; c) echo 494;; v) echo 638;; b) echo 782;; n) echo 926;; m) echo 1070;;
+    z) echo 274;; x) echo 434;; c) echo 594;; v) echo 754;; b) echo 914;; n) echo 1074;; m) echo 1234;;
   esac
 }
 
