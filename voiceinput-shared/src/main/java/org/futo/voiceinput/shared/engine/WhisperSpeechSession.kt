@@ -198,7 +198,7 @@ class WhisperSpeechSession(
             audio.framesFrom(windowStart).none { it.rms >= SILENT_RMS }
         }
         var tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
-        if (tail != null && losesShownWords(tail, audio.size)) {
+        if (!tail.isNullOrEmpty() && losesShownWords(tail, audio.size)) {
             tail = runPass(windowStart, audio.size, PassKind.Last, isSecondTry = true)
         }
         if (tail.isNullOrEmpty() || losesShownWords(tail, audio.size)) return text.shownText

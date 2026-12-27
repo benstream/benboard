@@ -4,6 +4,12 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## 1.0.1
+
+### Fixed
+
+- Live dictation is much less likely to replace words it got right with a short phrase you didn't say. When a later recognition of the same speech loses most of the words on screen, the app tries once more and keeps the words shown if the new result still doesn't fit.
+
 ## 1.0
 
 The first public release. It contains everything from test versions 1 to 4 below, plus these changes.

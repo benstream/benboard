@@ -257,10 +257,10 @@ class WhisperSpeechSessionTest {
         nextPass(PassKind.Preview, 70, early)
         assertShown(early)
         session.feed(sound(5, 0.4f))
-        nextPass(PassKind.Lock, 26, "Station tomorrow morning.")
+        nextPass(PassKind.Lock, 25, "Station tomorrow morning.")
         assertShown("Station tomorrow morning.")
         val rest = "Please bring the blue folder with you. We can have lunch together after the meeting."
-        nextPass(PassKind.Preview, 49, rest)
+        nextPass(PassKind.Preview, 50, rest)
         assertShown("Station tomorrow morning. $rest")
     }
 
