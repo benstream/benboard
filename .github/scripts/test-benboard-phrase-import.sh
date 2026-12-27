@@ -420,19 +420,24 @@ assert_any_slot_contains() {
   fail "expected $word in a suggestion slot after $context ($label)"
 }
 
-disable_autocorrection() {
+set_autocorrection() {
+  local want="$1"
   open_settings_home
   tap_text "Text Prediction" 10 || fail "Text Prediction not found"
   local state
   state=$(python3 "$UI" checked "Auto-correction" 5) || state="unknown"
   echo "auto-correction before: $state"
-  if [ "$state" = "true" ]; then
+  if [ "$state" != "$want" ]; then
     tap_text "Auto-correction" 5 || fail "Auto-correction toggle not found"
     sleep 1
   fi
   state=$(python3 "$UI" checked "Auto-correction" 5) || state="unknown"
   echo "auto-correction after: $state"
-  [ "$state" = "false" ] || fail "auto-correction did not turn off"
+  [ "$state" = "$want" ] || fail "auto-correction did not turn to $want"
+}
+
+disable_autocorrection() {
+  set_autocorrection false
 }
 
 # Generate the made-up SwiftKey files.
@@ -590,12 +595,23 @@ screenshot "07-after-import-zqxgamma"
 assert_slot_contains "zqxgamma" 2 "zqxdelta" "after-import"
 clear_text_box
 
-# 4. Typing the phrase strengthens it and keeps it predicted.
-type_word "zqxgamma"
-press_space
-type_word "zqxdelta"
-press_space
+# 4. Typing the phrase strengthens it and keeps it predicted. Learning only runs
+# while auto-correction is on, so turn it back on for the typing.
+set_autocorrection true
+open_text_box
+for i in 1 2 3; do
+  clear_text_box
+  type_word "zqxgamma"
+  press_space
+  type_word "zqxdelta"
+  press_space
+done
 sleep 1
+TYPED_PHRASE=$(read_text_box)
+echo "typed phrase: [$TYPED_PHRASE]"
+printf '%s' "$TYPED_PHRASE" | grep -q "zqxdelta" || fail "typed phrase was not committed as typed: [$TYPED_PHRASE]"
+set_autocorrection false
+open_text_box
 clear_text_box
 type_word "zqxgamma"
 press_space
