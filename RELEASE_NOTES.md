@@ -12,7 +12,7 @@ This is a small update to benboard, an Android keyboard with a dark, SwiftKey-st
 
 ## What's new
 
-- **More room to tap space.** Tapping the empty bar under the keyboard, anywhere from the comma to the period, now types a space. This works on phones that leave that bar to the keyboard, such as those with standard Android 13 or later and gesture navigation. On a Samsung phone, first open **Settings > General management > Keyboard** and turn off **Show input method button on navigation bar** and **Show button to hide keyboard**. The names can differ between One UI versions. With those buttons gone, swipe back to hide the keyboard.
+- **More room to tap space.** Tapping the empty bar under the keyboard, anywhere from the comma to the period, now types a space. This works on phones that leave that bar to the keyboard, such as those with standard Android 13 or later and gesture navigation. Samsung phones normally keep that bar for the system. If you use swipe gestures, you may be able to free it: open **Settings > General management > Keyboard** and turn off **Show input method button on navigation bar** and **Show button to hide keyboard**. The names can differ between One UI versions. With those buttons gone, swipe back to hide the keyboard.
 
 The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 
