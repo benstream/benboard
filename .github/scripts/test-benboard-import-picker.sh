@@ -328,7 +328,18 @@ open_picker_direct() {
 
 check_picker_file() {
   local name="$1" expected="$2" label="$3"
-  open_downloads_root "$name" || fail "$name not found in the $label picker"
+  local found=0
+  for i in 1 2 3 4 5; do
+    if python3 "$UI" has_text "$name" 2; then
+      found=1
+      break
+    fi
+    "$ADB" shell input swipe 720 2400 720 1200 300
+    sleep 1
+  done
+  if [ "$found" != "1" ]; then
+    open_downloads_root "$name" || fail "$name not found in the $label picker"
+  fi
   local state
   state=$(python3 "$UI" file_state "$name" 5) || state="missing"
   echo "$name state in $label picker: $state"
