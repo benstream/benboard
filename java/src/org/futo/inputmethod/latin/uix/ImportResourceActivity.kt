@@ -876,7 +876,7 @@ fun SwiftKeyImportScreen(
                     )
                 }
                 val wordsToAdd = state.wordPlan.toAdd.size
-                val phrasesToAdd = state.phrasePlan.phrases.size
+                val phrasesToAdd = state.phrasePlan.phrases.count { !it.context }
                 val foundAnything = (state.wordParse?.words?.isNotEmpty() == true) ||
                     (state.hasModelFile && (state.phrasePlan.learnedWordsFound > 0 || state.phrasePlan.phrasesFound > 0))
                 if (!foundAnything) {

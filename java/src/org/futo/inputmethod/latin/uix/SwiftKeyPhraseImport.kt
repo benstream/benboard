@@ -10,7 +10,7 @@ import org.futo.inputmethod.latin.localeFromString
 import org.futo.inputmethod.latin.personalization.PersonalizationHelper
 import java.io.File
 
-const val MAX_IMPORTED_PHRASES_PER_ORDER = 15_000
+const val MAX_IMPORTED_ENTRIES_PER_LEVEL = 15_000
 const val MAX_IMPORTED_WORDS = 6_000
 const val MAX_IMPORTED_COUNT = 10_000
 
@@ -19,7 +19,7 @@ enum class SwiftKeyImportPhase {
     Phrases
 }
 
-data class SwiftKeyPhrase(val words: List<String>, val count: Int)
+data class SwiftKeyPhrase(val words: List<String>, val count: Int, val context: Boolean = false)
 
 data class SwiftKeyPhraseImportPlan(
     val learnedWords: List<String>,
@@ -138,24 +138,25 @@ fun planSwiftKeyPhraseImport(
     }
 
     val phrasesFound = sequenceCounts.size
-    val candidates = ArrayList<SwiftKeyPhrase>()
-    var leftOutPhrases = 0
-    for (order in 2..4) {
-        val ofOrder = sequenceCounts.entries
-            .filter { it.key.size == order }
-            .sortedWith(compareByDescending<Map.Entry<List<String>, Int>> { it.value }
-                .thenBy { it.key.joinToString(" ") })
-        val keep = minOf(ofOrder.size, MAX_IMPORTED_PHRASES_PER_ORDER)
-        for (i in 0 until keep) {
-            candidates.add(SwiftKeyPhrase(ofOrder[i].key, ofOrder[i].value))
-        }
-        leftOutPhrases += ofOrder.size - keep
+    val candidates = sequenceCounts.entries
+        .sortedWith(compareByDescending<Map.Entry<List<String>, Int>> { it.value }
+            .thenBy { it.key.joinToString(" ") })
+        .map { SwiftKeyPhrase(it.key, it.value) }
+
+    val keptWords = HashSet<String>()
+    for (key in existingRecord.keys) {
+        if (key.size == 1) keptWords.add(key[0])
     }
-    candidates.sortWith(compareByDescending<SwiftKeyPhrase> { it.count }
-        .thenBy { it.words.joinToString(" ") })
+    val entrySets = Array(4) { HashSet<List<String>>() }
+    for (key in existingRecord.keys) {
+        if (key.size < 2) continue
+        for ((level, entries) in entriesFor(key)) {
+            entrySets[level].addAll(entries)
+        }
+    }
 
     val keptPhrases = ArrayList<SwiftKeyPhrase>()
-    val keptWords = HashSet<String>()
+    var leftOutPhrases = 0
     for (phrase in candidates) {
         var newWords = 0
         for (word in phrase.words) {
@@ -165,8 +166,24 @@ fun planSwiftKeyPhraseImport(
             leftOutPhrases++
             continue
         }
+        val newEntries = entriesFor(phrase.words)
+        var fits = true
+        for (level in 1..3) {
+            val added = newEntries[level]?.count { !entrySets[level].contains(it) } ?: 0
+            if (entrySets[level].size + added > MAX_IMPORTED_ENTRIES_PER_LEVEL) {
+                fits = false
+                break
+            }
+        }
+        if (!fits) {
+            leftOutPhrases++
+            continue
+        }
         keptPhrases.add(phrase)
         keptWords.addAll(phrase.words)
+        for ((level, entries) in newEntries) {
+            entrySets[level].addAll(entries)
+        }
     }
 
     val keptKeys = HashSet<List<String>>()
@@ -181,7 +198,7 @@ fun planSwiftKeyPhraseImport(
     }
     for ((prefix, count) in prefixCounts) {
         if (!keptKeys.contains(prefix)) {
-            keptPhrases.add(SwiftKeyPhrase(prefix, count))
+            keptPhrases.add(SwiftKeyPhrase(prefix, count, context = true))
         }
     }
     keptPhrases.sortWith(compareByDescending<SwiftKeyPhrase> { it.count }
@@ -201,9 +218,9 @@ fun planSwiftKeyPhraseImport(
     for (phrase in keptPhrases) {
         val recorded = existingRecord[phrase.words] ?: 0
         if (recorded >= phrase.count) {
-            alreadyImportedPhrases++
+            if (!phrase.context) alreadyImportedPhrases++
         } else {
-            phrasesToAdd.add(SwiftKeyPhrase(phrase.words, phrase.count - recorded))
+            phrasesToAdd.add(SwiftKeyPhrase(phrase.words, phrase.count - recorded, phrase.context))
         }
     }
     val wordCountsToAdd = LinkedHashMap<String, Int>()
@@ -232,8 +249,20 @@ fun planSwiftKeyPhraseImport(
     )
 }
 
+private fun entriesFor(words: List<String>): Map<Int, List<List<String>>> {
+    val result = HashMap<Int, MutableList<List<String>>>()
+    for (length in 2..words.size) {
+        result.getOrPut(length - 1) { ArrayList() }.add(words.take(length))
+    }
+    for (length in 2 until words.size) {
+        val reversed = words.subList(words.size - 1 - length, words.size - 1).reversed().toList()
+        result.getOrPut(length - 1) { ArrayList() }.add(reversed)
+    }
+    return result
+}
+
 @Serializable
-data class SwiftKeyImportEntry(val words: List<String>, val count: Int)
+data class SwiftKeyImportEntry(val words: List<String>, val count: Int, val context: Boolean = false)
 
 @Serializable
 data class SwiftKeyImportRecord(
@@ -251,28 +280,38 @@ object SwiftKeyPhraseImportStore {
     fun recordFile(context: Context, locale: String): File =
         File(directory(context), "${normalizeLocale(locale) ?: "default"}.json")
 
-    fun loadEntries(context: Context, locale: String): Map<List<String>, Int> {
+    fun loadRecordEntries(context: Context, locale: String): List<SwiftKeyImportEntry> {
         val file = recordFile(context, locale)
-        if (!file.isFile) return emptyMap()
+        if (!file.isFile) return emptyList()
         val record = try {
             json.decodeFromString<SwiftKeyImportRecord>(file.readText())
         } catch (_: Exception) {
-            return emptyMap()
+            return emptyList()
         }
+        return record.entries
+    }
+
+    fun loadEntries(context: Context, locale: String): Map<List<String>, Int> {
         val map = LinkedHashMap<List<String>, Int>()
-        for (entry in record.entries) {
+        for (entry in loadRecordEntries(context, locale)) {
             if (entry.words.isEmpty() || entry.count <= 0) continue
             map[entry.words] = (map[entry.words] ?: 0) + entry.count
         }
         return map
     }
 
-    fun save(context: Context, locale: String, entries: Map<List<String>, Int>) {
+    fun loadContextKeys(context: Context, locale: String): Set<List<String>> =
+        loadRecordEntries(context, locale).filter { it.context }.map { it.words }.toSet()
+
+    fun save(context: Context, locale: String, entries: Map<List<String>, Int>,
+            contextKeys: Set<List<String>> = emptySet()) {
         val dir = directory(context)
         dir.mkdirs()
         val record = SwiftKeyImportRecord(
             locale = locale,
-            entries = entries.filter { it.value > 0 }.map { SwiftKeyImportEntry(it.key, it.value) }
+            entries = entries.filter { it.value > 0 }.map {
+                SwiftKeyImportEntry(it.key, it.value, it.key in contextKeys)
+            }
         )
         recordFile(context, locale).writeText(json.encodeToString(record))
     }
@@ -302,7 +341,8 @@ fun countImportedPhrases(context: Context, locale: String? = null): Int {
     val locales = if (locale != null) listOf(locale) else SwiftKeyPhraseImportStore.localesWithRecords(context)
     var count = 0
     for (loc in locales) {
-        count += SwiftKeyPhraseImportStore.loadEntries(context, loc).count { it.key.size >= 2 }
+        count += SwiftKeyPhraseImportStore.loadRecordEntries(context, loc)
+            .count { it.words.size >= 2 && !it.context }
     }
     return count
 }
@@ -343,6 +383,7 @@ fun applySwiftKeyImport(
         dict.waitAllTasksForTests()
         val timestamp = (System.currentTimeMillis() / 1000L).toInt()
         val record = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale).toMutableMap()
+        val contextKeys = SwiftKeyPhraseImportStore.loadContextKeys(context, targetLocale).toMutableSet()
         val chunkSize = 200
         var index = 0
         while (index < totalAdjustments) {
@@ -361,10 +402,15 @@ fun applySwiftKeyImport(
                         unigramsFailed++
                     }
                 } else {
+                    val phrase = phrasePlan.phrases[index + i - unigramAdjustments.size]
                     if (ok) {
-                        phrasesAdded++
                         record[words] = (record[words] ?: 0) + adjustment.delta
-                    } else {
+                        if (phrase.context) {
+                            contextKeys.add(words)
+                        } else {
+                            phrasesAdded++
+                        }
+                    } else if (!phrase.context) {
                         phrasesFailed++
                     }
                 }
@@ -374,7 +420,7 @@ fun applySwiftKeyImport(
         }
         dict.asyncFlushBinaryDictionary()
         dict.waitAllTasksForTests()
-        SwiftKeyPhraseImportStore.save(context, targetLocale, record)
+        SwiftKeyPhraseImportStore.save(context, targetLocale, record, contextKeys)
         if (DictionaryFacilitatorImpl.swipeDecoderDictionary != null) {
             DictionaryFacilitatorImpl.onAnyBinaryDictionaryClosed()
         }

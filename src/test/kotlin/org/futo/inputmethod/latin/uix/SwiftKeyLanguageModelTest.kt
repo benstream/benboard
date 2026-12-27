@@ -265,6 +265,77 @@ class SwiftKeyLanguageModelTest {
     }
 
     @Test
+    fun planCapsStoredEntriesPerLevel() {
+        val learned = (1..200).map { "w%03d".format(it) }
+        val terms = termsWithLearned(learned)
+        val trie = ByteArrayOutputStream()
+        var nodes = 0
+        var bigrams = 0
+        for (i in 1..200) {
+            trie.write(node(74 + i, 1))
+            nodes++
+            for (j in 1..200) {
+                if (i == j) continue
+                if (bigrams >= 15_000) break
+                trie.write(node(74 + j, 2))
+                nodes++
+                trie.write(zero)
+                bigrams++
+            }
+            trie.write(zero)
+        }
+        trie.write(node(74 + 1, 1))
+        nodes++
+        trie.write(node(74 + 200, 1))
+        nodes++
+        trie.write(node(74 + 199, 1))
+        nodes++
+        trie.write(zero)
+        trie.write(zero)
+        trie.write(zero)
+        val model = parse(buildModel(terms, trie.toByteArray(), nodes)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        assertEquals(15_001, plan.phrasesFound)
+        assertEquals(15_000, plan.phrases.size)
+        assertEquals(1, plan.leftOutPhrases)
+        assertTrue(plan.phrases.none { it.words == listOf("w001", "w200", "w199") })
+    }
+
+    private fun chainModel(prefix: String, words: Int): SwiftKeyLanguageModel {
+        val learned = (1..words).map { "%s%04d".format(prefix, it) }
+        val terms = termsWithLearned(learned)
+        val trie = ByteArrayOutputStream()
+        var nodes = 0
+        for (i in 1..words) {
+            trie.write(node(74 + i, 1))
+            nodes++
+            if (i < words) {
+                trie.write(node(74 + i + 1, 10))
+                nodes++
+                trie.write(zero)
+            }
+            trie.write(zero)
+        }
+        return parse(buildModel(terms, trie.toByteArray(), nodes)).model!!
+    }
+
+    @Test
+    fun planStartsCapsFromExistingRecord() {
+        val first = planSwiftKeyPhraseImport(chainModel("a", 4000), emptyMap())
+        assertEquals(4_000, first.wordCounts.size)
+        assertEquals(3_999, first.phrases.size)
+        val record = HashMap<List<String>, Int>()
+        for ((word, count) in first.wordCounts) record[listOf(word)] = count
+        for (phrase in first.phrases) record[phrase.words] = phrase.count
+
+        val second = planSwiftKeyPhraseImport(chainModel("b", 4000), record)
+        assertEquals(1_999, second.phrases.size)
+        assertEquals(2_000, second.leftOutPhrases)
+        assertEquals(2_000, second.wordCounts.size)
+    }
+
+    @Test
     fun rejectsDamagedAndTruncatedFiles() {
         val good = starterModel()
         assertEquals(SwiftKeyLanguageModelError.Damaged, parse(good.copyOf(good.size - 1)).error)

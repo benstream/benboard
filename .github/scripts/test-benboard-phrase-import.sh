@@ -506,8 +506,11 @@ tree = [
 write_model("dynamic.lm", terms, tree)
 
 # undo.lm: a bigram whose entry is also the parent of a typed trigram.
-undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc"]
+undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"]
 write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])])])
+
+# typed.lm: just the words used by the typed phrases in the cleanup test.
+write_model("typed.lm", [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"], [])
 
 # full.lm: more words than the importer keeps, with bigrams and trigrams.
 def full_word(i):
@@ -530,6 +533,32 @@ for i in range(1, 6501):
     full_tree.append((full_word(i), 1, children))
 write_model("full.lm", [""] + starters + full_words, full_tree)
 
+# large.lm: enough phrases to pass the history's 30,000 entries per length on the old caps.
+large_words = ["w%04d" % i for i in range(1, 5001)]
+large_bigrams = {}
+for i in range(1, 4997):
+    for d in (1, 2, 3, 4):
+        large_bigrams.setdefault(i, []).append(i + d)
+large_trigrams = {}
+for i in range(1, 4999):
+    for t in ((i, i + 1, i + 2), (i, i + 1, i + 3), (i, i + 2, i + 3)):
+        large_trigrams.setdefault((t[0], t[1]), []).append(t[2])
+large_quads = {}
+for i in range(1, 4998):
+    for q in ((i, i + 1, i + 2, i + 3), (i, i + 1, i + 2, i + 4), (i, i + 1, i + 3, i + 4)):
+        large_quads.setdefault((q[0], q[1], q[2]), []).append(q[3])
+large_tree = []
+for i in range(1, 5001):
+    children = []
+    for b in sorted(large_bigrams.get(i, [])):
+        grandchildren = []
+        for e in sorted(large_trigrams.get((i, b), [])):
+            great = [(large_words[f - 1], 2, []) for f in sorted(large_quads.get((i, b, e), []))]
+            grandchildren.append((large_words[e - 1], 2, great))
+        children.append((large_words[b - 1], 2, grandchildren))
+    large_tree.append((large_words[i - 1], 1, children))
+write_model("large.lm", [""] + starters + large_words, large_tree)
+
 with open(os.path.join(out, "damaged.lm"), "wb") as f:
     f.write(b"flue" + bytes(range(64)))
 
@@ -547,7 +576,7 @@ warmup_keyboard
 # so the import activity can read them without a DocumentsUI picker tap.
 APP_FILES="/data/data/$PACKAGE/files"
 "$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES" >/dev/null 2>&1 || true
-for f in vocabulary.txt dynamic.lm damaged.lm old.lm undo.lm full.lm; do
+for f in vocabulary.txt dynamic.lm damaged.lm old.lm undo.lm full.lm typed.lm large.lm; do
   "$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/$f'" < "$FILES/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
 done
 sleep 1
@@ -759,14 +788,25 @@ sleep 1
 # 11. Undo keeps a typed phrase that sits below an imported phrase.
 open_personal_dictionary
 open_import_activity "$(file_uri "undo.lm")"
-python3 "$UI" has_text "Found 3 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
+python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
 python3 "$UI" has_text "Found 1 phrase in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
-tap_text "Add 3 words and 1 phrase" 10 || fail "undo.lm confirm button not found"
+tap_text "Add 5 words and 1 phrase" 10 || fail "undo.lm confirm button not found"
 python3 "$UI" has_text "Added 1 phrase." 30 || fail "undo.lm phrase not added"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 set_autocorrection true
 open_text_box
+for i in 1 2 3 4 5 6 7 8; do
+  clear_text_box
+  type_word "zqxwordone"
+  press_space
+  type_word "zqxe"
+  press_space
+  type_word "zqxb"
+  press_space
+  type_word "zqxd"
+  press_space
+done
 for i in 1 2 3; do
   clear_text_box
   type_word "zqxwordone"
@@ -776,13 +816,6 @@ for i in 1 2 3; do
   type_word "zqxb"
   press_space
   type_word "zqxc"
-  press_space
-done
-for i in 1 2 3 4 5; do
-  clear_text_box
-  type_word "hello"
-  press_space
-  type_word "world"
   press_space
 done
 "$ADB" shell input keyevent KEYCODE_BACK
@@ -896,6 +929,97 @@ press_space
 sleep 2
 screenshot "30-imported-bigram-after-full-undo"
 assert_no_slot_any "waaaa" "waaab" "imported-bigram-after-full-undo"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 13. A large import and a cleanup keep a typed phrase whose parent is a placeholder.
+open_personal_dictionary
+open_import_activity "$(file_uri "typed.lm")"
+python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "typed.lm word count not shown"
+tap_text "Add 5 words" 10 || fail "typed.lm confirm button not found"
+python3 "$UI" has_text "Added 5 words." 30 || fail "typed.lm words not added"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+set_autocorrection true
+open_text_box
+for i in 1 2 3 4 5 6 7 8; do
+  clear_text_box
+  type_word "hello"
+  press_space
+  type_word "zqxe"
+  press_space
+  type_word "zqxb"
+  press_space
+  type_word "zqxd"
+  press_space
+done
+for i in 1 2 3; do
+  clear_text_box
+  type_word "hello"
+  press_space
+  type_word "zqxa"
+  press_space
+  type_word "zqxb"
+  press_space
+  type_word "zqxc"
+  press_space
+done
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+set_autocorrection false
+open_text_box
+clear_text_box
+type_word "zqxa"
+press_space
+type_word "zqxb"
+press_space
+sleep 2
+screenshot "31-typed-trigram-before-large-import"
+assert_slot_contains "zqxa zqxb" 2 "zqxc" "typed-trigram-before-large-import"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_personal_dictionary
+open_import_activity "$(file_uri "large.lm")"
+python3 "$UI" has_text "Found 5000 words in dynamic.lm." 30 || fail "large.lm word count not shown"
+python3 "$UI" has_text "Found 49969 phrases in dynamic.lm." 5 || fail "large.lm phrase count not shown"
+python3 "$UI" has_text "Left out 24971 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
+screenshot "32-large-import-confirm"
+LARGE_START=$(date +%s)
+tap_text "Add 5000 words and 24998 phrases" 10 || fail "large.lm confirm button not found"
+python3 "$UI" has_text "Added 5000 words." 300 || fail "large.lm words not added"
+python3 "$UI" has_text "Added 24998 phrases." 60 || fail "large.lm phrases not added"
+LARGE_END=$(date +%s)
+echo "large import took $((LARGE_END - LARGE_START)) seconds"
+screenshot "33-large-import-done"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+# Move the emulator clock forward so the next save runs the time-based cleanup.
+"$ADB" root > "$OUT/adb-root.log" 2>&1 || true
+sleep 3
+"$ADB" wait-for-device
+NEW_EPOCH=$(( $(date +%s) + 10800 ))
+"$ADB" shell "date -u -s @$NEW_EPOCH" > "$OUT/clock-set.log" 2>&1 || true
+NOW=$("$ADB" shell date +%s | tr -d '\r')
+if [ "${NOW:-0}" -lt "$NEW_EPOCH" ]; then
+  "$ADB" shell "date -u -s $(date -u -d '+3 hours' '+%m%d%H%M%Y.%S')" >> "$OUT/clock-set.log" 2>&1 || true
+  NOW=$("$ADB" shell date +%s | tr -d '\r')
+fi
+echo "emulator clock now ${NOW:-unknown}, wanted at least $NEW_EPOCH"
+[ "${NOW:-0}" -ge "$NEW_EPOCH" ] || fail "could not move the emulator clock forward"
+open_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 10
+open_text_box
+clear_text_box
+type_word "zqxa"
+press_space
+type_word "zqxb"
+press_space
+sleep 2
+screenshot "34-typed-trigram-after-cleanup"
+assert_slot_contains "zqxa zqxb" 2 "zqxc" "typed-trigram-after-cleanup"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 
