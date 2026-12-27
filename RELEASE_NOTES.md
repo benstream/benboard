@@ -1,25 +1,24 @@
-This is the first public release of benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation.
+This is a small update to benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation. It makes dictation more reliable and importing files easier.
 
 **benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/).** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-> [!IMPORTANT]
-> **If you have a test build of benboard, back it up before you install this release.** The release is signed with a different key, so you have to uninstall the test build first. The steps are under "Moving from a test build" below.
+**If you have benboard 1.0,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay.
+
+## What's fixed
+
+- **More reliable dictation.** Live dictation is much less likely to replace words it got right with a short phrase you didn't say.
+- **`vocabulary.txt` is no longer grayed out.** You can now pick SwiftKey's word list in **Settings > Languages & Models > Import resource file**, as well as in **Personal dictionary**.
+- **Clearer import messages.** If benboard can't use a file, it now tells you which kinds it can import.
 
 ## What's new
 
-- **SwiftKey-style layout and dark theme**, with a number row, a symbol on every letter key, and two symbols pages. English uses them from the start.
-- **Live dictation.** Hold the comma key and talk. Your words appear in the text box as you speak, and the keyboard stays open.
-- **Incognito mode.** The keyboard stops learning words and saving what you copy until you turn it off.
-- **Clipboard shortcuts.** Give a saved clip a one-word shortcut, and the clip is offered above the keys whenever you type that word.
-- **Pinned clips you can reorder.**
-- **SwiftKey word import** from `vocabulary.txt` in SwiftKey's OneDrive backup, with undo.
-- **Quick prediction insert.** An optional setting that lets the space bar accept the top prediction.
+- **More room to tap space.** Tapping the empty bar under the keyboard, anywhere from the comma to the period, now types a space. This works on phones that leave that bar to the keyboard, such as those with standard Android 13 or later and gesture navigation. Samsung phones normally keep that bar for the system. If you use swipe gestures, you may be able to free it: open **Settings > General management > Keyboard** and turn off **Show input method button on navigation bar** and **Show button to hide keyboard**. The names can differ between One UI versions. With those buttons gone, swipe back to hide the keyboard.
 
-The [README](https://github.com/benstream/benboard#readme) shows what it looks like and how to use it. The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
+The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 
-## Install
+## New to benboard?
 
-You need a 64-bit ARM phone (arm64-v8a) running Android 7.0 or later.
+The [README](https://github.com/benstream/benboard#readme) shows what it looks like and what it does. You need a 64-bit ARM phone (arm64-v8a) running Android 7.0 or later.
 
 1. Download `benboard.apk` below and open it. If Android asks, allow your browser or file manager to install apps.
 2. Open benboard, tap **Open Input Method Settings**, and turn on benboard.
@@ -31,7 +30,7 @@ There are no automatic updates. When a new version comes out, download it from t
 
 ## Moving from a test build
 
-Uninstalling the test build deletes its settings, clipboard history, and learned words, so back them up first.
+Test builds are signed with a different key from releases, so you have to uninstall yours first. That deletes its settings, clipboard history, and learned words, so back them up before you start. If you have benboard 1.0, skip this section.
 
 1. In the test build, open **Settings > Miscellaneous > Export configuration** and save the backup file.
 2. Uninstall the test build.
@@ -41,13 +40,11 @@ Uninstalling the test build deletes its settings, clipboard history, and learned
 
 The backup covers your settings, personal dictionary, clipboard history, learned words, custom themes, and any dictionaries or models you imported.
 
-You only need to do this once. Later releases use the same key as this one.
+You only need to do this once. All releases use the same key.
 
-## Known issues
+## Known issue
 
 Pressing a key while you're dictating can leave a wrong word, or a few, at that spot. Finish speaking before you type.
-
-Live dictation can occasionally replace words it got right with a short phrase you didn't say, most likely after a pause. If that bothers you, turn off **Settings > Voice Input > Show words while you speak**. Your words then appear only after you finish speaking.
 
 ## Reporting problems
 
