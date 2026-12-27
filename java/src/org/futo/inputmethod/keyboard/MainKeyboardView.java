@@ -52,6 +52,8 @@ import org.futo.inputmethod.keyboard.internal.NonDistinctMultitouchHelper;
 import org.futo.inputmethod.keyboard.internal.SlidingKeyInputDrawingPreview;
 import org.futo.inputmethod.keyboard.internal.TimerHandler;
 import org.futo.inputmethod.latin.AudioAndHapticFeedbackManager;
+import org.futo.inputmethod.latin.LatinIME;
+import org.futo.inputmethod.latin.LatinIMELegacy;
 import org.futo.inputmethod.latin.Subtypes;
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider;
 import org.futo.inputmethod.latin.R;
@@ -62,6 +64,7 @@ import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
 import org.futo.inputmethod.latin.utils.LanguageOnSpacebarUtils;
 import org.futo.inputmethod.latin.utils.SubtypeLocaleUtils;
 import org.futo.inputmethod.latin.utils.TypefaceUtils;
+import org.futo.inputmethod.v2keyboard.FloatingKeyboardSize;
 import org.futo.inputmethod.v2keyboard.LayoutManager;
 
 import java.util.List;
@@ -397,6 +400,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         super.setKeyboard(keyboard);
         mKeyDetector.setKeyboard(
                 keyboard, -getPaddingLeft(), -getPaddingTop() + getVerticalCorrection());
+        mKeyDetector.setSpaceBelowEnabled(isSpaceBelowEnabled());
         PointerTracker.setKeyDetector(mKeyDetector);
         mMoreKeysKeyboardCache.clear();
 
@@ -412,6 +416,14 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         } else {
             mAccessibilityDelegate = null;
         }
+    }
+
+    private boolean isSpaceBelowEnabled() {
+        if (mKeyboardActionListener instanceof LatinIMELegacy) {
+            final LatinIME latinIME = ((LatinIMELegacy) mKeyboardActionListener).getLatinIME();
+            return !(latinIME.getSize().getValue() instanceof FloatingKeyboardSize);
+        }
+        return true;
     }
 
     /**

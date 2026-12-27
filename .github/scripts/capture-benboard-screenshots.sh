@@ -77,13 +77,12 @@ fi
 "$AVDMANAGER" list avd > "$OUT/avd-list.txt" 2>&1 || true
 CONFIG="$ANDROID_AVD_HOME/benboard.avd/config.ini"
 if [ -f "$CONFIG" ]; then
-  sed -i -E 's/^hw\.lcd\.width=.*/hw.lcd.width=1440/; s/^hw\.lcd\.height=.*/hw.lcd.height=3120/; s/^hw\.lcd\.density=.*/hw.lcd.density=560/; s/^skin\.name=.*/skin.name=1440x3120/; s/^skin\.path=.*/skin.path=_no_skin/; s/^hw\.mainKeys=.*/hw.mainKeys=no/' "$CONFIG"
+  sed -i -E 's/^hw\.lcd\.width=.*/hw.lcd.width=1440/; s/^hw\.lcd\.height=.*/hw.lcd.height=3120/; s/^hw\.lcd\.density=.*/hw.lcd.density=560/; s/^skin\.name=.*/skin.name=1440x3120/; s/^skin\.path=.*/skin.path=_no_skin/' "$CONFIG"
   grep -q '^hw\.lcd\.width=' "$CONFIG" || echo 'hw.lcd.width=1440' >> "$CONFIG"
   grep -q '^hw\.lcd\.height=' "$CONFIG" || echo 'hw.lcd.height=3120' >> "$CONFIG"
   grep -q '^hw\.lcd\.density=' "$CONFIG" || echo 'hw.lcd.density=560' >> "$CONFIG"
   grep -q '^skin\.name=' "$CONFIG" || echo 'skin.name=1440x3120' >> "$CONFIG"
   grep -q '^skin\.path=' "$CONFIG" || echo 'skin.path=_no_skin' >> "$CONFIG"
-  grep -q '^hw\.mainKeys=' "$CONFIG" || echo 'hw.mainKeys=no' >> "$CONFIG"
 fi
 if [ ! -f "$ANDROID_AVD_HOME/benboard.ini" ]; then
   echo "AVD ini was not created in $ANDROID_AVD_HOME" >&2
@@ -444,36 +443,6 @@ mark_step "01-first-open-immediate"
 sleep 5
 mark_step "02-first-open-5s"
 "$ADB" exec-out screencap -p > "$OUT/02-first-open-5s.png"
-
-# Diagnostic: tap the space bar as a control, then tap the middle of the system strip under it.
-clear_text_box
-"$ADB" shell input tap 720 3028
-sleep 1
-STRIP_CONTROL=$(read_text_box)
-clear_text_box
-STRIP_BEFORE=$(read_text_box)
-mark_step "strip-tap-before"
-"$ADB" exec-out screencap -p > "$OUT/strip-tap-before.png"
-STRIP_LOG_START=$(log_line_count)
-"$ADB" shell input tap 720 3080
-sleep 1
-STRIP_AFTER=$(read_text_box)
-STRIP_LOG=$(log_since "$STRIP_LOG_START")
-mark_step "strip-tap-after"
-"$ADB" exec-out screencap -p > "$OUT/strip-tap-after.png"
-"$ADB" shell dumpsys window windows > "$OUT/strip-tap-windows.txt" 2>&1 || true
-"$ADB" shell dumpsys window displays > "$OUT/strip-tap-displays.txt" 2>&1 || true
-"$ADB" shell dumpsys input_method > "$OUT/strip-tap-input_method.txt" 2>&1 || true
-echo "$STRIP_LOG" > "$OUT/strip-tap-logcat.txt"
-{
-  echo "space bar control tap at 720,3028: [$STRIP_CONTROL]"
-  echo "strip tap at 720,3080"
-  echo "before=[$STRIP_BEFORE]"
-  echo "after=[$STRIP_AFTER]"
-  echo "--- relevant logcat since strip tap ---"
-  echo "$STRIP_LOG" | grep -iE 'KeyboardState|LatinIME|Pilfer|InputDispatcher|NavigationBar|navBar|onPressKey|onReleaseKey|onCodeInput|onUpdateSelection|TouchInteractionService' | head -80
-} > "$OUT/strip-tap.txt"
-clear_text_box
 
 # The empty box starts with automatic shift, so name that state first.
 mark_step "03-first-open-auto-shift"

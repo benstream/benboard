@@ -33,6 +33,10 @@ public class KeyDetector {
     private Keyboard mKeyboard;
     private int mCorrectionX;
     private int mCorrectionY;
+    private boolean mSpaceBelowEnabled;
+
+    @Nullable
+    private SpaceBelowHitArea mSpaceBelowArea;
 
     @Nullable
     private Set<Integer> mBoostedCodePoints;
@@ -64,6 +68,11 @@ public class KeyDetector {
         mCorrectionX = (int)correctionX;
         mCorrectionY = (int)correctionY;
         mKeyboard = keyboard;
+        mSpaceBelowArea = SpaceBelowHitArea.compute(keyboard.getSortedKeys());
+    }
+
+    public void setSpaceBelowEnabled(final boolean enabled) {
+        mSpaceBelowEnabled = enabled;
     }
 
     public int getKeyHysteresisDistanceSquared(final boolean isSlidingFromModifier) {
@@ -101,6 +110,11 @@ public class KeyDetector {
         }
         final int touchX = getTouchX(x);
         final int touchY = getTouchY(y);
+
+        if (mSpaceBelowEnabled && mSpaceBelowArea != null
+                && mSpaceBelowArea.contains(touchX, touchY)) {
+            return mSpaceBelowArea.getSpaceKey();
+        }
 
         float minDistance = Float.POSITIVE_INFINITY;
         Key primaryKey = null;
