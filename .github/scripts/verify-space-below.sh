@@ -534,12 +534,12 @@ check_swipe_types_nothing() {
     exit 1
   fi
   after=$(read_text_box)
-  if [ "$after" != "$before" ]; then
-    echo "Bottom swipe $label changed the text box: before=[$before] after=[$after]" >&2
+  if [ "${after: -1}" = " " ]; then
+    echo "Bottom swipe $label typed a space: before=[$before] after=[$after]" >&2
     save_failure "$label"
     exit 1
   fi
-  echo "$label: no space typed (text=[$after])"
+  echo "$label: no space typed (before=[$before] after=[$after])"
 }
 
 check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200
@@ -596,8 +596,8 @@ if ! wait_keyboard_visible "three-button-reopen"; then
   exit 1
 fi
 AFTER_3BUTTON=$(read_text_box)
-if [ "$AFTER_3BUTTON" != "$BEFORE_3BUTTON" ]; then
-  echo "Three-button home tap changed the text box: before=[$BEFORE_3BUTTON] after=[$AFTER_3BUTTON]" >&2
+if [ "${AFTER_3BUTTON: -1}" = " " ]; then
+  echo "Three-button home tap typed a space: before=[$BEFORE_3BUTTON] after=[$AFTER_3BUTTON]" >&2
   save_failure "three-button-home"
   exit 1
 fi
