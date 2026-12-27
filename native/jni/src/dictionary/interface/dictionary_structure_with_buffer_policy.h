@@ -91,6 +91,13 @@ class DictionaryStructureWithBufferPolicy {
             const CodePointArrayView wordCodePoints, const bool isValidWord,
             const HistoricalInfo historicalInfo) = 0;
 
+    // Adds delta to the count of one entry only: the unigram when ngramContext has no previous
+    // words, or the n-gram for the context and word. Returns whether the update was success or not.
+    virtual bool adjustNgramEntryCount(const NgramContext *const ngramContext,
+            const CodePointArrayView wordCodePoints, const int delta, const int timestamp) {
+        return false;
+    }
+
     // Returns whether the flush was success or not.
     virtual bool flush(const char *const filePath) = 0;
 

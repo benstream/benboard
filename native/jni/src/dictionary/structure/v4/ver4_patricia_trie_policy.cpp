@@ -427,6 +427,39 @@ bool Ver4PatriciaTriePolicy::updateEntriesForWordWithNgramContext(
     return true;
 }
 
+bool Ver4PatriciaTriePolicy::adjustNgramEntryCount(const NgramContext *const ngramContext,
+        const CodePointArrayView wordCodePoints, const int delta, const int timestamp) {
+    if (!mBuffers->isUpdatable()) {
+        AKLOGI("Warning: adjustNgramEntryCount() is called for non-updatable dictionary.");
+        return false;
+    }
+    if (mDictBuffer->getTailPosition() >= MIN_DICT_SIZE_TO_REFUSE_DYNAMIC_OPERATIONS) {
+        AKLOGE("The dictionary is too large to dynamically update. Dictionary size: %d",
+                mDictBuffer->getTailPosition());
+        return false;
+    }
+    if (wordCodePoints.size() > MAX_WORD_LENGTH) {
+        AKLOGE("The word is too long to adjust the ngram count. length: %zd",
+                wordCodePoints.size());
+        return false;
+    }
+    const int wordId = getWordId(wordCodePoints, false /* forceLowerCaseSearch */);
+    if (wordId == NOT_A_WORD_ID) {
+        return false;
+    }
+    WordIdArray<MAX_PREV_WORD_COUNT_FOR_N_GRAM> prevWordIdArray;
+    WordIdArrayView prevWordIds;
+    if (ngramContext != nullptr && ngramContext->isValid()) {
+        prevWordIds = ngramContext->getPrevWordIds(this, &prevWordIdArray,
+                false /* tryLowerCaseSearch */);
+        if (prevWordIds.contains(NOT_A_WORD_ID)) {
+            return false;
+        }
+    }
+    return mBuffers->getMutableLanguageModelDictContent()->adjustEntryCount(prevWordIds, wordId,
+            delta, timestamp, &mEntryCounters);
+}
+
 bool Ver4PatriciaTriePolicy::flush(const char *const filePath) {
     if (!mBuffers->isUpdatable()) {
         AKLOGI("Warning: flush() is called for non-updatable dictionary. filePath: %s", filePath);

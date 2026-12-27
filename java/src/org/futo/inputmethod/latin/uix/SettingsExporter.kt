@@ -268,6 +268,15 @@ object SettingsExporter {
             }
         }
 
+        // Collect SwiftKey import records
+        SwiftKeyPhraseImportStore.directory(context).listFiles()?.forEach { recordFile ->
+            if (recordFile.isFile) {
+                zipOut.putNextEntry(ZipEntry("swiftkeyimport/${recordFile.name}"))
+                recordFile.inputStream().use { it.copyTo(zipOut) }
+                zipOut.closeEntry()
+            }
+        }
+
         // Collect clipboard files
         context.clipboardDir.listFiles()?.forEach { clipboardFile ->
             assert(!clipboardFile.isDirectory)
@@ -341,6 +350,9 @@ object SettingsExporter {
                 }
             }
 
+            // delete SwiftKey import records
+            SwiftKeyPhraseImportStore.clearAll(context)
+
             context.clipboardDir.deleteRecursively()
             ChineseIME.getRimeDir(context).deleteRecursively()
             mozcUserProfileDir(context).deleteRecursively()
@@ -400,6 +412,17 @@ object SettingsExporter {
                     subdir.mkdirs()
 
                     File(subdir, fileName).outputStream().use {
+                        zipIn.copyTo(it)
+                    }
+                }
+
+                entry.name.startsWith("swiftkeyimport/") -> {
+                    val relDir = entry.name.splitSlash()
+                    assert(!relDir.contains('/'))
+
+                    val importDir = SwiftKeyPhraseImportStore.directory(context)
+                    importDir.mkdirs()
+                    File(importDir, relDir).outputStream().use {
                         zipIn.copyTo(it)
                     }
                 }

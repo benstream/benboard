@@ -51,10 +51,12 @@ import org.futo.inputmethod.latin.uix.LocalNavController
 import org.futo.inputmethod.latin.uix.PersonalWord
 import org.futo.inputmethod.latin.uix.SettingsTextEdit
 import org.futo.inputmethod.latin.uix.UserDictionaryIO
+import org.futo.inputmethod.latin.uix.countImportedPhrases
 import org.futo.inputmethod.latin.uix.countImportedWords
 import org.futo.inputmethod.latin.uix.findActivity
 import org.futo.inputmethod.latin.uix.getImportedUserDictFilesForLocale
 import org.futo.inputmethod.latin.uix.isImportedPersonalWord
+import org.futo.inputmethod.latin.uix.removeAllImportedSwiftKeyData
 import org.futo.inputmethod.latin.uix.settings.NavigationItem
 import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
 import org.futo.inputmethod.latin.uix.settings.Route
@@ -314,6 +316,7 @@ fun PersonalDictionaryLanguageList() {
         listOf(PersonalWord(word = "word", frequency = 0, locale = "en", appId = 0, shortcut = null))
     }
     val importedCount = countImportedWords(words)
+    val importedPhraseCount = remember(refreshCounter.intValue) { countImportedPhrases(context) }
     val showRemoveDialog = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val enabledLanguages = useDataStoreValue(SubtypesSetting).map {
@@ -335,14 +338,23 @@ fun PersonalDictionaryLanguageList() {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 findActivity(context)!!.startActivityForResult(intent, IMPORT_SETTINGS_REQUEST)
             },
             icon = painterResource(R.drawable.file_text)
         )
-        if (importedCount > 0) {
+        if (importedCount > 0 || importedPhraseCount > 0) {
+            val parts = ArrayList<String>()
+            if (importedCount > 0) {
+                parts.add(pluralStringResource(R.plurals.swiftkey_import_word_count, importedCount, importedCount))
+            }
+            if (importedPhraseCount > 0) {
+                parts.add(pluralStringResource(R.plurals.swiftkey_import_phrase_count, importedPhraseCount, importedPhraseCount))
+            }
             NavigationItem(
-                title = stringResource(R.string.swiftkey_import_remove_menu, importedCount),
+                title = stringResource(R.string.swiftkey_import_remove_menu),
+                subtitle = parts.joinToString(", "),
                 style = NavigationItemStyle.MiscNoArrow,
                 navigate = { showRemoveDialog.value = true },
                 icon = painterResource(R.drawable.close)
@@ -374,14 +386,14 @@ fun PersonalDictionaryLanguageList() {
         AlertDialog(
             onDismissRequest = { showRemoveDialog.value = false },
             title = { Text(stringResource(R.string.swiftkey_import_remove_confirm_title)) },
-            text = { Text(stringResource(R.string.swiftkey_import_remove_confirm_text, importedCount)) },
+            text = { Text(stringResource(R.string.swiftkey_import_remove_confirm_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     showRemoveDialog.value = false
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             try {
-                                UserDictionaryIO(context).removeImported()
+                                removeAllImportedSwiftKeyData(context)
                             } catch (_: Exception) { }
                         }
                         refreshCounter.intValue += 1

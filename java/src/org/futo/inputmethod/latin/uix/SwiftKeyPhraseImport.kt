@@ -1,0 +1,407 @@
+package org.futo.inputmethod.latin.uix
+
+import android.content.Context
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.futo.inputmethod.latin.DictionaryFacilitatorImpl
+import org.futo.inputmethod.latin.ExpandableBinaryDictionary
+import org.futo.inputmethod.latin.localeFromString
+import org.futo.inputmethod.latin.personalization.PersonalizationHelper
+import java.io.File
+
+const val MAX_IMPORTED_PHRASES_PER_ORDER = 15_000
+const val MAX_IMPORTED_PHRASE_COUNT = 65_535
+
+enum class SwiftKeyImportPhase {
+    Words,
+    Phrases
+}
+
+data class SwiftKeyPhrase(val words: List<String>, val count: Int)
+
+data class SwiftKeyPhraseImportPlan(
+    val learnedWords: List<String>,
+    val wordCounts: Map<String, Int>,
+    val phrases: List<SwiftKeyPhrase>,
+    val learnedWordsFound: Int,
+    val phrasesFound: Int,
+    val starterWordsLeftOut: Int,
+    val skippedTerms: Int,
+    val skippedPhrases: Int,
+    val leftOutPhrases: Int,
+    val alreadyImportedPhrases: Int,
+    val alreadyImportedWords: Int
+) {
+    val hasAnythingToAdd: Boolean
+        get() = wordCounts.isNotEmpty() || phrases.isNotEmpty()
+}
+
+data class SwiftKeyImportOutcome(
+    val wordsAdded: Int,
+    val wordsFailed: Int,
+    val phrasesAdded: Int,
+    val phrasesFailed: Int,
+    val unigramsAdded: Int,
+    val unigramsFailed: Int
+)
+
+data class SwiftKeyUndoOutcome(
+    val removedWords: Int,
+    val removedPhrases: Int
+)
+
+fun planSwiftKeyPhraseImport(
+    model: SwiftKeyLanguageModel,
+    existingRecord: Map<List<String>, Int>,
+    maxCount: Int = MAX_IMPORTED_PHRASE_COUNT
+): SwiftKeyPhraseImportPlan {
+    val terms = model.terms
+    val termCount = terms.size
+    val usable = BooleanArray(termCount)
+    val normalized = arrayOfNulls<String>(termCount)
+    for (index in 0 until termCount) {
+        val term = terms[index]
+        if (term.isEmpty() || term.any { it.isWhitespace() } || term.length > MAX_IMPORTED_WORD_LENGTH) {
+            continue
+        }
+        val norm = normalizeWordForCompare(term)
+        if (norm.length > MAX_IMPORTED_WORD_LENGTH || !isUsableWord(norm)) {
+            continue
+        }
+        usable[index] = true
+        normalized[index] = norm
+    }
+
+    var starterWordsLeftOut = 0
+    for (index in 0 until minOf(termCount, SWIFTKEY_STARTER_TERM_COUNT)) {
+        if (usable[index]) starterWordsLeftOut++
+    }
+
+    val learnedWords = LinkedHashSet<String>()
+    var skippedTerms = 0
+    for (index in SWIFTKEY_STARTER_TERM_COUNT until termCount) {
+        if (!usable[index]) {
+            if (terms[index].isNotEmpty()) skippedTerms++
+            continue
+        }
+        learnedWords.add(normalized[index]!!)
+    }
+
+    val rootCounts = HashMap<Int, Int>()
+    for (node in model.nodes) {
+        if (node.chain.size != 1) continue
+        val index = node.chain[0]
+        if (index < 0 || index >= termCount) continue
+        val count = node.count.coerceAtLeast(0)
+        rootCounts[index] = (rootCounts[index] ?: 0) + count
+    }
+
+    val wordRootCount = HashMap<String, Int>()
+    for (index in 0 until termCount) {
+        if (!usable[index]) continue
+        val count = rootCounts[index] ?: 0
+        if (count > 0) {
+            val word = normalized[index]!!
+            wordRootCount[word] = (wordRootCount[word] ?: 0) + count
+        }
+    }
+
+    val sequenceCounts = LinkedHashMap<List<String>, Int>()
+    var skippedPhrases = 0
+    for (node in model.nodes) {
+        val chain = node.chain
+        if (chain.size < 2) continue
+        if (chain.size > 4) {
+            skippedPhrases++
+            continue
+        }
+        var allUsable = true
+        var hasLearned = false
+        val words = ArrayList<String>(chain.size)
+        for (index in chain) {
+            if (index < 0 || index >= termCount || !usable[index]) {
+                allUsable = false
+                break
+            }
+            if (index >= SWIFTKEY_STARTER_TERM_COUNT) hasLearned = true
+            words.add(normalized[index]!!)
+        }
+        if (!allUsable || !hasLearned || node.count <= 0) {
+            skippedPhrases++
+            continue
+        }
+        val key = words.toList()
+        val merged = (sequenceCounts[key] ?: 0) + node.count
+        sequenceCounts[key] = merged.coerceAtMost(maxCount)
+    }
+
+    val phrasesFound = sequenceCounts.size
+    val keptPhrases = ArrayList<SwiftKeyPhrase>()
+    var leftOutPhrases = 0
+    for (order in 2..4) {
+        val ofOrder = sequenceCounts.entries
+            .filter { it.key.size == order }
+            .sortedWith(compareByDescending<Map.Entry<List<String>, Int>> { it.value }
+                .thenBy { it.key.joinToString(" ") })
+        val keep = minOf(ofOrder.size, MAX_IMPORTED_PHRASES_PER_ORDER)
+        for (i in 0 until keep) {
+            keptPhrases.add(SwiftKeyPhrase(ofOrder[i].key, ofOrder[i].value))
+        }
+        leftOutPhrases += ofOrder.size - keep
+    }
+    keptPhrases.sortWith(compareByDescending<SwiftKeyPhrase> { it.count }
+        .thenBy { it.words.joinToString(" ") })
+
+    val wordCounts = LinkedHashMap<String, Int>()
+    for (phrase in keptPhrases) {
+        for (word in phrase.words) {
+            if (!wordCounts.containsKey(word)) {
+                wordCounts[word] = (wordRootCount[word] ?: 1).coerceIn(1, maxCount)
+            }
+        }
+    }
+
+    val phrasesToAdd = ArrayList<SwiftKeyPhrase>()
+    var alreadyImportedPhrases = 0
+    for (phrase in keptPhrases) {
+        val recorded = existingRecord[phrase.words] ?: 0
+        if (recorded >= phrase.count) {
+            alreadyImportedPhrases++
+        } else {
+            phrasesToAdd.add(SwiftKeyPhrase(phrase.words, phrase.count - recorded))
+        }
+    }
+    val wordCountsToAdd = LinkedHashMap<String, Int>()
+    var alreadyImportedWords = 0
+    for ((word, count) in wordCounts) {
+        val recorded = existingRecord[listOf(word)] ?: 0
+        if (recorded >= count) {
+            alreadyImportedWords++
+        } else {
+            wordCountsToAdd[word] = count - recorded
+        }
+    }
+
+    return SwiftKeyPhraseImportPlan(
+        learnedWords = learnedWords.toList(),
+        wordCounts = wordCountsToAdd,
+        phrases = phrasesToAdd,
+        learnedWordsFound = learnedWords.size,
+        phrasesFound = phrasesFound,
+        starterWordsLeftOut = starterWordsLeftOut,
+        skippedTerms = skippedTerms,
+        skippedPhrases = skippedPhrases,
+        leftOutPhrases = leftOutPhrases,
+        alreadyImportedPhrases = alreadyImportedPhrases,
+        alreadyImportedWords = alreadyImportedWords
+    )
+}
+
+@Serializable
+data class SwiftKeyImportEntry(val words: List<String>, val count: Int)
+
+@Serializable
+data class SwiftKeyImportRecord(
+    val version: Int = 1,
+    val locale: String,
+    val entries: List<SwiftKeyImportEntry> = emptyList()
+)
+
+object SwiftKeyPhraseImportStore {
+    private const val DIR_NAME = "SwiftKeyImport"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun directory(context: Context): File = File(context.filesDir, DIR_NAME)
+
+    fun recordFile(context: Context, locale: String): File =
+        File(directory(context), "${normalizeLocale(locale) ?: "default"}.json")
+
+    fun loadEntries(context: Context, locale: String): Map<List<String>, Int> {
+        val file = recordFile(context, locale)
+        if (!file.isFile) return emptyMap()
+        val record = try {
+            json.decodeFromString<SwiftKeyImportRecord>(file.readText())
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val map = LinkedHashMap<List<String>, Int>()
+        for (entry in record.entries) {
+            if (entry.words.isEmpty() || entry.count <= 0) continue
+            map[entry.words] = (map[entry.words] ?: 0) + entry.count
+        }
+        return map
+    }
+
+    fun save(context: Context, locale: String, entries: Map<List<String>, Int>) {
+        val dir = directory(context)
+        dir.mkdirs()
+        val record = SwiftKeyImportRecord(
+            locale = locale,
+            entries = entries.filter { it.value > 0 }.map { SwiftKeyImportEntry(it.key, it.value) }
+        )
+        recordFile(context, locale).writeText(json.encodeToString(record))
+    }
+
+    fun clear(context: Context, locale: String) {
+        recordFile(context, locale).delete()
+    }
+
+    fun clearAll(context: Context) {
+        directory(context).deleteRecursively()
+    }
+
+    fun localesWithRecords(context: Context): List<String> {
+        return directory(context).listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".json") }
+            ?.mapNotNull { file ->
+                try {
+                    json.decodeFromString<SwiftKeyImportRecord>(file.readText()).locale
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: emptyList()
+    }
+}
+
+fun countImportedPhrases(context: Context, locale: String? = null): Int {
+    val locales = if (locale != null) listOf(locale) else SwiftKeyPhraseImportStore.localesWithRecords(context)
+    var count = 0
+    for (loc in locales) {
+        count += SwiftKeyPhraseImportStore.loadEntries(context, loc).count { it.key.size >= 2 }
+    }
+    return count
+}
+
+fun applySwiftKeyImport(
+    context: Context,
+    targetLocale: String,
+    wordsToAdd: List<String>,
+    phrasePlan: SwiftKeyPhraseImportPlan,
+    onProgress: (SwiftKeyImportPhase, Int, Int) -> Unit
+): SwiftKeyImportOutcome {
+    val io = UserDictionaryIO(context)
+    var wordsAdded = 0
+    var wordsFailed = 0
+    val totalWords = wordsToAdd.size
+    wordsToAdd.forEachIndexed { index, word ->
+        if (io.addImportedWord(word, targetLocale)) wordsAdded++ else wordsFailed++
+        if ((index + 1) % 50 == 0 || index == totalWords - 1) {
+            onProgress(SwiftKeyImportPhase.Words, index + 1, totalWords)
+        }
+    }
+
+    val unigramAdjustments = phrasePlan.wordCounts.map { (word, delta) ->
+        ExpandableBinaryDictionary.NgramCountAdjustment(arrayOf(word), delta)
+    }
+    val phraseAdjustments = phrasePlan.phrases.map { phrase ->
+        ExpandableBinaryDictionary.NgramCountAdjustment(phrase.words.toTypedArray(), phrase.count)
+    }
+    val allAdjustments = unigramAdjustments + phraseAdjustments
+    val totalAdjustments = allAdjustments.size
+    var unigramsAdded = 0
+    var unigramsFailed = 0
+    var phrasesAdded = 0
+    var phrasesFailed = 0
+    if (totalAdjustments > 0) {
+        val locale = localeFromString(targetLocale)
+        val dict = PersonalizationHelper.getUserHistoryDictionary(context, locale, null)
+        dict.waitAllTasksForTests()
+        val timestamp = (System.currentTimeMillis() / 1000L).toInt()
+        val record = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale).toMutableMap()
+        val chunkSize = 200
+        var index = 0
+        while (index < totalAdjustments) {
+            val end = minOf(index + chunkSize, totalAdjustments)
+            val chunk = allAdjustments.subList(index, end)
+            val applied = dict.adjustNgramEntryCounts(chunk, timestamp)
+            for (i in chunk.indices) {
+                val adjustment = chunk[i]
+                val ok = applied.getOrElse(i) { false }
+                val words = adjustment.words.toList()
+                if (index + i < unigramAdjustments.size) {
+                    if (ok) {
+                        unigramsAdded++
+                        record[words] = (record[words] ?: 0) + adjustment.delta
+                    } else {
+                        unigramsFailed++
+                    }
+                } else {
+                    if (ok) {
+                        phrasesAdded++
+                        record[words] = (record[words] ?: 0) + adjustment.delta
+                    } else {
+                        phrasesFailed++
+                    }
+                }
+            }
+            index = end
+            onProgress(SwiftKeyImportPhase.Phrases, index, totalAdjustments)
+        }
+        dict.asyncFlushBinaryDictionary()
+        dict.waitAllTasksForTests()
+        SwiftKeyPhraseImportStore.save(context, targetLocale, record)
+        if (DictionaryFacilitatorImpl.swipeDecoderDictionary != null) {
+            DictionaryFacilitatorImpl.onAnyBinaryDictionaryClosed()
+        }
+    }
+    return SwiftKeyImportOutcome(
+        wordsAdded = wordsAdded,
+        wordsFailed = wordsFailed,
+        phrasesAdded = phrasesAdded,
+        phrasesFailed = phrasesFailed,
+        unigramsAdded = unigramsAdded,
+        unigramsFailed = unigramsFailed
+    )
+}
+
+fun undoSwiftKeyImport(
+    context: Context,
+    targetLocale: String,
+    removeWords: Boolean,
+    onProgress: (Int, Int) -> Unit = { _, _ -> }
+): SwiftKeyUndoOutcome {
+    var removedWords = 0
+    if (removeWords) {
+        removedWords = UserDictionaryIO(context).removeImported(targetLocale)
+    }
+    val entries = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale)
+    var removedPhrases = 0
+    if (entries.isNotEmpty()) {
+        val locale = localeFromString(targetLocale)
+        val dict = PersonalizationHelper.getUserHistoryDictionary(context, locale, null)
+        dict.waitAllTasksForTests()
+        val timestamp = (System.currentTimeMillis() / 1000L).toInt()
+        val adjustments = entries.map { (words, count) ->
+            ExpandableBinaryDictionary.NgramCountAdjustment(words.toTypedArray(), -count)
+        }
+        val chunkSize = 200
+        var index = 0
+        while (index < adjustments.size) {
+            val end = minOf(index + chunkSize, adjustments.size)
+            val chunk = adjustments.subList(index, end)
+            dict.adjustNgramEntryCounts(chunk, timestamp)
+            for (i in chunk.indices) {
+                if (chunk[i].words.size >= 2) removedPhrases++
+            }
+            index = end
+            onProgress(index, adjustments.size)
+        }
+        dict.asyncFlushBinaryDictionary()
+        dict.waitAllTasksForTests()
+        SwiftKeyPhraseImportStore.clear(context, targetLocale)
+        if (DictionaryFacilitatorImpl.swipeDecoderDictionary != null) {
+            DictionaryFacilitatorImpl.onAnyBinaryDictionaryClosed()
+        }
+    }
+    return SwiftKeyUndoOutcome(removedWords = removedWords, removedPhrases = removedPhrases)
+}
+
+fun removeAllImportedSwiftKeyData(context: Context): SwiftKeyUndoOutcome {
+    val removedWords = UserDictionaryIO(context).removeImported()
+    var removedPhrases = 0
+    for (locale in SwiftKeyPhraseImportStore.localesWithRecords(context)) {
+        removedPhrases += undoSwiftKeyImport(context, locale, removeWords = false).removedPhrases
+    }
+    return SwiftKeyUndoOutcome(removedWords = removedWords, removedPhrases = removedPhrases)
+}

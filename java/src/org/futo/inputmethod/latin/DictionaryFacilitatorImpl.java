@@ -40,6 +40,7 @@ import org.futo.inputmethod.latin.settings.SettingsValues;
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion;
 import org.futo.inputmethod.latin.utils.ExecutorUtils;
 import org.futo.inputmethod.latin.utils.SuggestionResults;
+import org.futo.inputmethod.latin.uix.SwiftKeyPhraseImportStore;
 
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
@@ -1015,6 +1016,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             mEmailDictionary.asyncFlushBinaryDictionary();
         }
 
+        SwiftKeyPhraseImportStore.INSTANCE.clearAll(context);
         return clearSubDictionary(Dictionary.TYPE_USER_HISTORY);
     }
 

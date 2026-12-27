@@ -258,6 +258,73 @@ bool LanguageModelDictContent::updateAllEntriesOnInputWord(const WordIdArrayView
     return true;
 }
 
+bool LanguageModelDictContent::adjustEntryCount(const WordIdArrayView prevWordIds,
+        const int wordId, const int delta, const int timestamp,
+        MutableEntryCounters *const entryCounters) {
+    if (!mHasHistoricalInfo) {
+        return false;
+    }
+    if (delta == 0) {
+        return true;
+    }
+    const int maxCount = (1 << (Ver4DictConstants::WORD_COUNT_FIELD_SIZE * 8)) - 1;
+    const ProbabilityEntry originalProbabilityEntry =
+            getNgramProbabilityEntry(prevWordIds, wordId);
+    if (!originalProbabilityEntry.isValid()) {
+        if (delta < 0) {
+            return true;
+        }
+        const int count = std::min(delta, maxCount);
+        const HistoricalInfo historicalInfo(timestamp, 0 /* level */, count);
+        const ProbabilityEntry probabilityEntry(0 /* flags */, &historicalInfo);
+        if (!setNgramProbabilityEntry(prevWordIds, wordId, &probabilityEntry)) {
+            return false;
+        }
+        if (prevWordIds.empty()) {
+            mGlobalCounters.addToTotalCount(count);
+        }
+        if (entryCounters != nullptr) {
+            entryCounters->incrementNgramCount(
+                    NgramUtils::getNgramTypeFromWordCount(prevWordIds.size() + 1));
+        }
+        mGlobalCounters.updateMaxValueOfCounters(count);
+        return true;
+    }
+    const HistoricalInfo *const originalHistoricalInfo =
+            originalProbabilityEntry.getHistoricalInfo();
+    if (!originalHistoricalInfo->isValid()) {
+        return false;
+    }
+    const int oldCount = originalHistoricalInfo->getCount();
+    const int newCount = std::min(std::max(oldCount + delta, 0), maxCount);
+    if (newCount == 0) {
+        if (!removeNgramProbabilityEntry(prevWordIds, wordId)) {
+            return false;
+        }
+        if (prevWordIds.empty()) {
+            mGlobalCounters.addToTotalCount(-oldCount);
+        }
+        if (entryCounters != nullptr) {
+            entryCounters->decrementNgramCount(
+                    NgramUtils::getNgramTypeFromWordCount(prevWordIds.size() + 1));
+        }
+        return true;
+    }
+    const int newTimestamp = delta > 0
+            ? std::max(originalHistoricalInfo->getTimestamp(), timestamp)
+            : originalHistoricalInfo->getTimestamp();
+    const HistoricalInfo historicalInfo(newTimestamp, 0 /* level */, newCount);
+    const ProbabilityEntry probabilityEntry(originalProbabilityEntry.getFlags(), &historicalInfo);
+    if (!setNgramProbabilityEntry(prevWordIds, wordId, &probabilityEntry)) {
+        return false;
+    }
+    if (prevWordIds.empty()) {
+        mGlobalCounters.addToTotalCount(newCount - oldCount);
+    }
+    mGlobalCounters.updateMaxValueOfCounters(newCount);
+    return true;
+}
+
 const ProbabilityEntry LanguageModelDictContent::createUpdatedEntryFrom(
         const ProbabilityEntry &originalProbabilityEntry, const bool isValid,
         const HistoricalInfo historicalInfo, const HeaderPolicy *const headerPolicy) const {

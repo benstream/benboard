@@ -97,6 +97,9 @@ class Dictionary {
             const CodePointArrayView codePoints, const bool isValidWord,
             const HistoricalInfo historicalInfo);
 
+    bool adjustNgramEntryCount(const NgramContext *const ngramContext,
+            const CodePointArrayView codePoints, const int delta, const int timestamp);
+
     bool flush(const char *const filePath);
 
     bool flushWithGC(const char *const filePath);

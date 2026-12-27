@@ -189,5 +189,12 @@ SKK Development Team <skk@ring.gr.jp>""",
         "https://clearflowkeyboard.github.io/",
         "Copyright (c) 2024-2026 ClearFlow Authors (Xiaojun Bi et al.)",
         License.PublicDomainClearflow
+    ),
+    TP(
+        "ALEAPP",
+        "SwiftKey dynamic.lm reader adapted from ALEAPP",
+        "https://github.com/abrignoni/ALEAPP",
+        "Copyright (c) 2020 Alexis Brignoni",
+        License.MIT
     )
 )

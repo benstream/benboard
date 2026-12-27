@@ -4,6 +4,19 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## Unreleased
+
+### Added
+
+- Import SwiftKey's learned phrases from `dynamic.lm` as well as its words from `vocabulary.txt`. The importer reads the words, the phrases of two to four words, and their counts, and adds them to the learned history that benboard uses for next-word predictions. `Import SwiftKey words` now lets you pick both files at once; either file works on its own, and the screen says what the other would add. SwiftKey's 74 built-in starter words are left out.
+- Undo and removal take out exactly what was imported. Words are removed from the personal dictionary; imported phrase counts are subtracted from the learned history, so phrases you typed yourself stay.
+- Backup and restore include the import record, so undo still works after restoring a backup.
+
+### Changed
+
+- The message that said `dynamic.lm` could not be read is gone. A damaged or older `dynamic.lm` now gets its own message.
+- The personal dictionary's removal item is now **Remove imported SwiftKey words and phrases** and shows how many words and phrases were imported.
+
 ## 1.0.1
 
 ### Fixed

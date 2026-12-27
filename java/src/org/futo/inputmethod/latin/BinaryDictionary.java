@@ -216,6 +216,9 @@ public final class BinaryDictionary extends Dictionary {
     private static native boolean updateEntriesForWordWithNgramContextNative(long dict,
             int[][] prevWordCodePointArrays, boolean[] isBeginningOfSentenceArray,
             int[] word, boolean isValidWord, int count, int timestamp);
+    private static native boolean adjustNgramEntryCountNative(long dict,
+            int[][] prevWordCodePointArrays, boolean[] isBeginningOfSentenceArray,
+            int[] word, int delta, int timestamp);
     private static native int updateEntriesForInputEventsNative(long dict,
             WordInputEventForPersonalization[] inputEvents, int startIndex);
     private static native String getPropertyNative(long dict, String query);
@@ -536,6 +539,25 @@ public final class BinaryDictionary extends Dictionary {
         final int[] wordCodePoints = StringUtils.toCodePointArray(word);
         if (!updateEntriesForWordWithNgramContextNative(mNativeDict, prevWordCodePointArrays,
                 isBeginningOfSentenceArray, wordCodePoints, isValidWord, count, timestamp)) {
+            return false;
+        }
+        mHasUpdated = true;
+        return true;
+    }
+
+    // Adds delta to one entry's count only: the unigram when ngramContext has no previous words,
+    // or the n-gram for the context and word. Removes the entry when its count reaches zero.
+    public boolean adjustNgramEntryCount(@Nonnull final NgramContext ngramContext,
+            final String word, final int delta, final int timestamp) {
+        if (TextUtils.isEmpty(word)) {
+            return false;
+        }
+        final int[][] prevWordCodePointArrays = new int[ngramContext.getPrevWordCount()][];
+        final boolean[] isBeginningOfSentenceArray = new boolean[ngramContext.getPrevWordCount()];
+        ngramContext.outputToArray(prevWordCodePointArrays, isBeginningOfSentenceArray);
+        final int[] wordCodePoints = StringUtils.toCodePointArray(word);
+        if (!adjustNgramEntryCountNative(mNativeDict, prevWordCodePointArrays,
+                isBeginningOfSentenceArray, wordCodePoints, delta, timestamp)) {
             return false;
         }
         mHasUpdated = true;

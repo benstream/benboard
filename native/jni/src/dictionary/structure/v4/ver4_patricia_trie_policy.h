@@ -100,6 +100,9 @@ class Ver4PatriciaTriePolicy : public DictionaryStructureWithBufferPolicy {
             const CodePointArrayView wordCodePoints, const bool isValidWord,
             const HistoricalInfo historicalInfo);
 
+    bool adjustNgramEntryCount(const NgramContext *const ngramContext,
+            const CodePointArrayView wordCodePoints, const int delta, const int timestamp);
+
     bool flush(const char *const filePath);
 
     bool flushWithGC(const char *const filePath);
