@@ -566,7 +566,7 @@ open_import_activity "test.dict"
 python3 "$UI" has_text "Import - Dictionary" 15 || fail "test.dict was not detected as a dictionary"
 python3 "$UI" has_text "Test Dictionary" 5 || fail "dictionary name not shown"
 screenshot "07-import-dictionary"
-tap_text "English (United States)" 10 || fail "language not found for dictionary import"
+tap_text "English (US)" 10 || fail "language not found for dictionary import"
 wait_for_import_finish || fail "dictionary import did not finish"
 "$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/dictionary_en_US.dict" > "$OUT/dictionary-file.txt" 2>&1 || true
 grep -q "dictionary_en_US.dict" "$OUT/dictionary-file.txt" || fail "dictionary file was not copied to app files"
@@ -575,7 +575,7 @@ grep -q "dictionary_en_US.dict" "$OUT/dictionary-file.txt" || fail "dictionary f
 open_import_activity "voice.bin"
 python3 "$UI" has_text "Import - Voice Input Model" 15 || fail "voice.bin was not detected as a voice input model"
 screenshot "08-import-voice"
-tap_text "English (United States)" 10 || fail "language not found for voice model import"
+tap_text "English (US)" 10 || fail "language not found for voice model import"
 wait_for_import_finish || fail "voice model import did not finish"
 "$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/voiceinput_en_US.bin" > "$OUT/voice-file.txt" 2>&1 || true
 grep -q "voiceinput_en_US.bin" "$OUT/voice-file.txt" || fail "voice model file was not copied to app files"
@@ -603,7 +603,7 @@ grep -q "backup-marker.txt" "$OUT/backup-marker.txt" || fail "backup marker file
 open_import_activity "model.gguf"
 python3 "$UI" has_text "Import - Transformer Model" 15 || fail "model.gguf was not detected as a transformer model"
 screenshot "11-import-transformer"
-tap_text "English (United States)" 10 || fail "language not found for transformer model import"
+tap_text "English (US)" 10 || fail "language not found for transformer model import"
 wait_for_import_finish || fail "transformer model import did not finish"
 "$ADB" shell "run-as $PACKAGE ls -l files/transformer-models/transformer_en_US.gguf" > "$OUT/transformer-file.txt" 2>&1 || true
 grep -q "transformer_en_US.gguf" "$OUT/transformer-file.txt" || fail "transformer model file was not copied to app files"
