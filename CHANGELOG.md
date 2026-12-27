@@ -19,6 +19,10 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 ## 1.0.1
 
+### Added
+
+- On phones where Android leaves the strip below the keyboard to the keyboard app, such as stock Android 13 and later with gesture navigation, tapping it between the comma and period keys types a space. The system's own buttons there still work.
+
 ### Fixed
 
 - Live dictation is much less likely to replace words it got right with a short phrase you didn't say. When a later recognition of the same speech loses most of the words on screen, the app tries once more and keeps the words shown if the new result still doesn't fit.

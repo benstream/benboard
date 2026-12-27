@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
@@ -107,6 +108,8 @@ import org.futo.inputmethod.engine.ExpandableSuggestionBarConfiguration
 import org.futo.inputmethod.engine.IMEInterface
 import org.futo.inputmethod.engine.NonExpandableSuggestionBar
 import org.futo.inputmethod.event.Event
+import org.futo.inputmethod.keyboard.PointerTracker
+import org.futo.inputmethod.keyboard.SpaceBelowHitArea
 import org.futo.inputmethod.latin.ATLCompat
 import org.futo.inputmethod.latin.AudioAndHapticFeedbackManager
 import org.futo.inputmethod.latin.BuildConfig
@@ -1390,7 +1393,37 @@ class UixManager(private val latinIME: LatinIME) {
                     }
 
                     if(latinIME.size.value !is FloatingKeyboardSize) {
-                        Spacer(Modifier.height(navBarHeight()))
+                        val stripHeight = navBarHeight()
+                        val keyboardPadding = LocalKeyboardPadding.current
+                        Box(Modifier
+                            .fillMaxWidth()
+                            .height(stripHeight)
+                            .pointerInput(keyboardPadding) {
+                                detectTapGestures(onLongPress = {}) { offset ->
+                                    if (mainKeyboardHidden.value) return@detectTapGestures
+                                    val mainView = latinIME.latinIMELegacy.mKeyboardSwitcher.mainKeyboardView
+                                        ?: return@detectTapGestures
+                                    val keyboard = mainView.keyboard
+                                        ?: return@detectTapGestures
+                                    val area = SpaceBelowHitArea.compute(keyboard.sortedKeys)
+                                        ?: return@detectTapGestures
+                                    val x = offset.x.toInt() - keyboardPadding.left.roundToPx() - mainView.paddingLeft
+                                    if (x in area.left..area.right) {
+                                        val spaceKey = area.spaceKey
+                                        val spaceCenterX = spaceKey.drawX + spaceKey.drawWidth / 2
+                                        val spaceCenterY = spaceKey.y + spaceKey.height / 2
+                                        PointerTracker.releaseAllNonModifierPointers(SystemClock.uptimeMillis())
+                                        latinIME.latinIMELegacy.onPressKey(Constants.CODE_SPACE, 0, true)
+                                        latinIME.latinIMELegacy.onCodeInput(
+                                            Constants.CODE_SPACE,
+                                            spaceCenterX,
+                                            spaceCenterY,
+                                            false
+                                        )
+                                        latinIME.latinIMELegacy.onReleaseKey(Constants.CODE_SPACE, false)
+                                    }
+                                }
+                            })
                     }
                 }
 
