@@ -510,16 +510,24 @@ undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc"]
 write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])])])
 
 # full.lm: more words than the importer keeps, with bigrams and trigrams.
-full_words = ["w%04d" % i for i in range(1, 6501)]
+def full_word(i):
+    letters = []
+    n = i - 1
+    for _ in range(4):
+        letters.append(chr(ord("a") + (n % 26)))
+        n //= 26
+    return "w" + "".join(reversed(letters))
+
+full_words = [full_word(i) for i in range(1, 6501)]
 full_tree = []
 for i in range(1, 6501):
     children = []
     if i < 6500:
         grandchildren = []
         if i < 5999:
-            grandchildren.append(("w%04d" % (i + 2), 100, []))
-        children.append(("w%04d" % (i + 1), 10000 - i, grandchildren))
-    full_tree.append(("w%04d" % i, 1, children))
+            grandchildren.append((full_word(i + 2), 100, []))
+        children.append((full_word(i + 1), 10000 - i, grandchildren))
+    full_tree.append((full_word(i), 1, children))
 write_model("full.lm", [""] + starters + full_words, full_tree)
 
 with open(os.path.join(out, "damaged.lm"), "wb") as f:
@@ -862,11 +870,11 @@ sleep 2
 screenshot "27-typed-word-after-full-import"
 assert_any_slot_contains "hello" "world" "typed-word-after-full-import"
 clear_text_box
-type_word "w0001"
+type_word "waaaa"
 press_space
 sleep 2
 screenshot "28-imported-bigram-after-full-import"
-assert_slot_contains "w0001" 2 "w0002" "imported-bigram-after-full-import"
+assert_slot_contains "waaaa" 2 "waaab" "imported-bigram-after-full-import"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -883,11 +891,11 @@ sleep 2
 screenshot "29-typed-word-after-full-undo"
 assert_any_slot_contains "hello" "world" "typed-word-after-full-undo"
 clear_text_box
-type_word "w0001"
+type_word "waaaa"
 press_space
 sleep 2
 screenshot "30-imported-bigram-after-full-undo"
-assert_no_slot_any "w0001" "w0002" "imported-bigram-after-full-undo"
+assert_no_slot_any "waaaa" "waaab" "imported-bigram-after-full-undo"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 
