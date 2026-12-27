@@ -841,14 +841,14 @@ clear_text_box
 sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "full.lm")"
-python3 "$UI" has_text "Found 6,500 words in dynamic.lm." 30 || fail "full.lm word count not shown"
-python3 "$UI" has_text "Found 12,497 phrases in dynamic.lm." 5 || fail "full.lm phrase count not shown"
+python3 "$UI" has_text "Found 6500 words in dynamic.lm." 30 || fail "full.lm word count not shown"
+python3 "$UI" has_text "Found 12497 phrases in dynamic.lm." 5 || fail "full.lm phrase count not shown"
 python3 "$UI" has_text "Left out 500 phrases to fit benboard's dictionary." 5 || fail "full.lm left-out count not shown"
 screenshot "25-full-import-confirm"
 FULL_START=$(date +%s)
-tap_text "Add 6,500 words and 11,997 phrases" 10 || fail "full.lm confirm button not found"
-python3 "$UI" has_text "Added 6,500 words." 180 || fail "full.lm words not added"
-python3 "$UI" has_text "Added 11,997 phrases." 30 || fail "full.lm phrases not added"
+tap_text "Add 6500 words and 11997 phrases" 10 || fail "full.lm confirm button not found"
+python3 "$UI" has_text "Added 6500 words." 180 || fail "full.lm words not added"
+python3 "$UI" has_text "Added 11997 phrases." 30 || fail "full.lm phrases not added"
 FULL_END=$(date +%s)
 echo "full-size import took $((FULL_END - FULL_START)) seconds"
 screenshot "26-full-import-done"
@@ -871,7 +871,7 @@ clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 open_personal_dictionary
-python3 "$UI" has_text "6,500 words, 11,997 phrases" 15 || fail "full.lm remove menu counts not shown"
+python3 "$UI" has_text "6500 words, 11997 phrases" 15 || fail "full.lm remove menu counts not shown"
 tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
 tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 3
