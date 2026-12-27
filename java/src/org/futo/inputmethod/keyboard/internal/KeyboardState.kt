@@ -1,7 +1,6 @@
 package org.futo.inputmethod.keyboard.internal
 
 import android.util.Log
-import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.VisibleForTesting
 import org.futo.inputmethod.engine.DefaultStateHint
@@ -352,28 +351,17 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private fun lockShift() {
         if(!isAlphabet) return
 
-        alphabetShiftState.isShiftLocked = !alphabetShiftState.isShiftLocked
-        if(alphabetShiftState.isShiftLocked) {
-            setLayout(currentLayout.copy(page = KeyboardLayoutPage.ShiftLocked))
-        }
+        alphabetShiftState.isShiftLocked = true
+        setLayout(currentLayout.copy(page = KeyboardLayoutPage.ShiftLocked))
     }
 
-    private var shiftTime: Long? = null
-    private fun onShiftTapForShiftLockTimer() {
-        if(!isAlphabet) return onCancelShiftTimer()
-
-        val shiftTimeout = ViewConfiguration.getDoubleTapTimeout()
-
-        val currentTime = System.currentTimeMillis()
-        if(shiftTime == null || (currentTime > shiftTime!! + shiftTimeout)) {
-            shiftTime = System.currentTimeMillis()
-        } else {
+    private fun onShiftTap() {
+        val page = currentLayout.page
+        if(isAlphabet && (page == KeyboardLayoutPage.Shifted || page == KeyboardLayoutPage.ManuallyShifted)) {
             lockShift()
-            onCancelShiftTimer()
+        } else {
+            toggleShift(manually = true)
         }
-    }
-    private fun onCancelShiftTimer() {
-        shiftTime = null
     }
 
     fun onPressKey(code: Int, isSinglePointer: Boolean, autoCapsFlags: Int) {
@@ -383,11 +371,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
             )
         }
 
-        if (code != Constants.CODE_SHIFT) {
-            // cancel shift double tap timer
-            onCancelShiftTimer()
-        }
-
         if(currentStateHint.unshiftOnPressed && isAlphabet && code > 0) {
             setAlphabetLayout(0)
         }
@@ -395,8 +378,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         when (code) {
             Constants.CODE_SHIFT -> {
                 shiftKeyState.onPress()
-                toggleShift(manually = true)
-                onShiftTapForShiftLockTimer()
+                onShiftTap()
             }
             Constants.CODE_CAPSLOCK -> {
                 // only in onReleaseKey?

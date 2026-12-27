@@ -17,6 +17,8 @@ The first public release. It contains everything from test versions 1 to 4 below
 
 - The app uses benboard's name, links, and artwork in place of FUTO's. The credit to FUTO, the license notices, and FUTO's payment screen are still there.
 - The space bar label is larger and centered.
+- Tapping Shift steps through off, Shift, and Caps Lock at any speed, so Caps Lock no longer needs a quick double tap.
+- When Shift turns on by itself, such as at the start of a sentence, one tap now turns on Caps Lock.
 - Dictation uses a faster build of the speech code on phones whose processors support it, which includes most phones from about 2018 on.
 
 ### Fixed
@@ -27,9 +29,10 @@ The first public release. It contains everything from test versions 1 to 4 below
 - Dictation no longer capitalizes words in the middle of a sentence after a pause.
 - The app's normal log messages no longer include typed words, key codes, or touch positions.
 
-### Known issue
+### Known issues
 
 - Pressing a key while dictating can leave a wrong word, or a few, at that spot.
+- Live dictation can occasionally replace words it got right with a short phrase you didn't say, most likely after a pause. With **Settings > Voice Input > Show words while you speak** turned off, your words appear only after you finish speaking.
 
 ## Test versions
 
