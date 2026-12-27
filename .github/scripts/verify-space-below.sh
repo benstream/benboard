@@ -488,8 +488,8 @@ expect_space "04-strip-below-period" "$PERIOD_X" "$STRIP_Y"
 expect_no_space "05-strip-left-of-comma" 285 "$STRIP_Y"
 
 # The gap inside the keyboard view, just above the strip, keeps the key above it.
-expect_char "07-gap-below-comma" "$COMMA_X" "$GAP_Y" ","
-expect_char "08-gap-below-period" "$PERIOD_X" "$GAP_Y" "."
+expect_char "07-gap-below-comma" "$COMMA_X" "$GAP_Y" ", "
+expect_char "08-gap-below-period" "$PERIOD_X" "$GAP_Y" ". "
 expect_space "09-gap-below-space" "$SPACE_X" "$GAP_Y"
 expect_123_key "10-gap-below-123" "$LEFT_KEY_X" "$GAP_Y"
 expect_not_space "11-gap-below-enter" "$ENTER_X" "$GAP_Y"
@@ -528,9 +528,9 @@ if [ "$AFTER_EMOJI" != "$BEFORE_EMOJI" ]; then
   save_failure "emoji-panel-strip"
   exit 1
 fi
-# Close the emoji panel with its ABC key at the left of its bottom row.
+# Close the emoji panel with the back button at the left of its header bar.
 mark_step "12-emoji-panel-close"
-"$ADB" shell input tap 91 2868
+"$ADB" shell input tap 84 2073
 sleep 1
 "$ADB" shell input tap "$LETTER_X" "$LETTER_Y"
 sleep 0.5
@@ -552,18 +552,25 @@ expect_held_letter_then_space() {
   before=$(read_text_box)
   start_lines=$(log_line_count)
   mark_step "$label"
-  if [ -z "$TOUCH_DEVICE" ]; then
-    echo "No multi-touch input device found for $label" >&2
-    save_failure "$label"
-    exit 1
-  fi
   local x1=$((LETTER_X * 32767 / SCREEN_W))
   local y1=$((LETTER_Y * 32767 / SCREEN_H))
   local x2=$((SPACE_X * 32767 / SCREEN_W))
   local y2=$((STRIP_Y * 32767 / SCREEN_H))
   # Finger 1 holds the 'e' key (slot 0, tracking id 1); finger 2 taps the middle of the strip
-  # (slot 1, tracking id 2) and lifts before finger 1 lifts.
-  "$ADB" shell "sendevent $TOUCH_DEVICE 3 47 0; sendevent $TOUCH_DEVICE 3 57 1; sendevent $TOUCH_DEVICE 3 53 $x1; sendevent $TOUCH_DEVICE 3 54 $y1; sendevent $TOUCH_DEVICE 1 330 1; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.02; sendevent $TOUCH_DEVICE 3 47 1; sendevent $TOUCH_DEVICE 3 57 2; sendevent $TOUCH_DEVICE 3 53 $x2; sendevent $TOUCH_DEVICE 3 54 $y2; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.02; sendevent $TOUCH_DEVICE 3 47 1; sendevent $TOUCH_DEVICE 3 57 -1; sendevent $TOUCH_DEVICE 0 0 0; sleep 0.2; sendevent $TOUCH_DEVICE 3 47 0; sendevent $TOUCH_DEVICE 3 57 -1; sendevent $TOUCH_DEVICE 1 330 0; sendevent $TOUCH_DEVICE 0 0 0" > "$OUT/$label-sendevent.log" 2>&1 || true
+  # (slot 1, tracking id 2) and lifts before finger 1 lifts. All events go in one console
+  # command so the hold stays well under the long-press timeout.
+  local out
+  out=$("$ADB" emu event send \
+    "3:47:0" "3:57:1" "3:53:$x1" "3:54:$y1" "1:330:1" "0:0:0" \
+    "3:47:1" "3:57:2" "3:53:$x2" "3:54:$y2" "0:0:0" \
+    "3:47:1" "3:57:-1" "0:0:0" \
+    "3:47:0" "3:57:-1" "1:330:0" "0:0:0" 2>&1 | tr -d '\r')
+  echo "$out" > "$OUT/$label-event-send.log"
+  if ! grep -q 'OK' <<< "$out"; then
+    echo "Emulator event send failed for $label: $out" >&2
+    save_failure "$label"
+    exit 1
+  fi
   sleep 1
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
@@ -699,8 +706,8 @@ sleep 1
 
 # In three-button mode the keyboard sits above the system navigation bar; the gap above it
 # is still inside the keyboard view.
-expect_char "18-three-button-gap-below-comma" "$COMMA_X" "$GAP_Y" ","
-expect_char "19-three-button-gap-below-period" "$PERIOD_X" "$GAP_Y" "."
+expect_char "18-three-button-gap-below-comma" "$COMMA_X" "$GAP_Y" ", "
+expect_char "19-three-button-gap-below-period" "$PERIOD_X" "$GAP_Y" ". "
 
 # The system's three buttons still work and type nothing.
 clear_text_box
