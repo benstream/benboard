@@ -193,7 +193,7 @@ wait_keyboard_visible() {
   local label="$1"
   for i in $(seq 1 30); do
     IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
-    if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    if echo "$IME_DUMP" | grep -Eq 'mInputShown=true'; then
       if echo "$IME_DUMP" | grep -q "$PACKAGE"; then
         echo "Keyboard visible for $label"
         return 0
@@ -208,7 +208,7 @@ wait_keyboard_hidden() {
   local label="$1"
   for i in $(seq 1 20); do
     IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
-    if ! echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    if echo "$IME_DUMP" | grep -q 'mInputShown=false'; then
       echo "Keyboard hidden for $label"
       return 0
     fi
@@ -323,7 +323,7 @@ expect_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
-  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
     save_failure "$label"
     exit 1
@@ -370,7 +370,7 @@ expect_no_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
-  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
     save_failure "$label"
     exit 1
@@ -415,7 +415,7 @@ expect_123_key() {
   "$ADB" exec-out screencap -p > "$OUT/$label.png"
   "$ADB" shell input tap 72 2860
   sleep 1
-  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after returning from Symbols for $label" >&2
     save_failure "$label"
     exit 1
@@ -436,7 +436,7 @@ expect_not_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
-  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
     save_failure "$label"
     exit 1
