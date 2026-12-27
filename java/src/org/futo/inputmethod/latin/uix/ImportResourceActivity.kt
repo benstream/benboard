@@ -1188,9 +1188,15 @@ class ImportResourceActivity : ComponentActivity() {
     }
 
     private fun detectWordList(input: InputStream): ItemBeingImported? {
+        val name = getDisplayName(uri)
+        if (isSwiftKeyTypingModelFileName(name)) {
+            return ItemBeingImported.WordList(
+                SwiftKeyWordListImportState.UnsupportedTypingModel(name)
+            )
+        }
         return when (SwiftKeyWordListParser.sniff(input)) {
             SwiftKeyWordListSniff.TypingModel -> ItemBeingImported.WordList(
-                SwiftKeyWordListImportState.UnsupportedTypingModel(getDisplayName(uri))
+                SwiftKeyWordListImportState.UnsupportedTypingModel(name)
             )
             SwiftKeyWordListSniff.Text -> ItemBeingImported.WordList(SwiftKeyWordListImportState.Loading)
             SwiftKeyWordListSniff.Binary -> null
