@@ -601,6 +601,8 @@ set_autocorrection true
 open_text_box
 for i in 1 2 3; do
   clear_text_box
+  type_word "zqxwordone"
+  press_space
   type_word "zqxgamma"
   press_space
   type_word "zqxdelta"
