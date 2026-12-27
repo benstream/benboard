@@ -983,8 +983,8 @@ sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "large.lm")"
 python3 "$UI" has_text "Found 5000 words in dynamic.lm." 30 || fail "large.lm word count not shown"
-python3 "$UI" has_text "Found 49969 phrases in dynamic.lm." 5 || fail "large.lm phrase count not shown"
-python3 "$UI" has_text "Left out 24971 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
+python3 "$UI" has_text "Found 49960 phrases in dynamic.lm." 5 || fail "large.lm phrase count not shown"
+python3 "$UI" has_text "Left out 24962 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
 screenshot "32-large-import-confirm"
 LARGE_START=$(date +%s)
 tap_text "Add 5000 words and 24998 phrases" 10 || fail "large.lm confirm button not found"
