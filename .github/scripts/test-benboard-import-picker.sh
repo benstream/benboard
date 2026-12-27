@@ -296,9 +296,20 @@ select_file() {
     screenshot "disabled-$name"
     fail "$name is greyed out in the picker"
   fi
-  local coords
+  local coords x y
   coords=$(python3 "$UI" wait_exact "$name" 5) || fail "$name coordinates not found"
-  "$ADB" shell input tap $coords
+  x=$(echo "$coords" | awk '{print $1}')
+  y=$(echo "$coords" | awk '{print $2}')
+  sleep 1
+  for attempt in 1 2 3; do
+    "$ADB" shell input tap 720 "$y"
+    sleep 2
+    if ! current_activity | grep -q "documentsui"; then
+      return 0
+    fi
+    sleep 2
+  done
+  "$ADB" shell input tap "$x" "$y"
   sleep 2
 }
 
@@ -436,7 +447,14 @@ for f in vocabulary.txt dynamic.lm unusable.dat test.dict voice.bin model.gguf t
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$f" >/dev/null 2>&1 || true
   "$ADB" shell content call --uri content://media --method scan_file --arg "/sdcard/Download/$f" >/dev/null 2>&1 || true
 done
-sleep 2
+for i in $(seq 1 30); do
+  INDEXED=$("$ADB" shell "content query --uri content://media/external/file --projection _display_name --where \"_display_name IN ('vocabulary.txt','dynamic.lm','unusable.dat','test.dict','voice.bin','model.gguf','theme.zip','backup.backup')\"" 2>/dev/null | tr -d '\r' | grep -c "_display_name=")
+  if [ "$INDEXED" -ge 8 ]; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
 "$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE 'vocabulary.txt'\"" > "$OUT/media-query.txt" 2>&1 || true
 
 # 1. Import SwiftKey words picker: vocabulary.txt must be selectable and open the word import.
