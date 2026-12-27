@@ -315,7 +315,7 @@ check_last_picker_type() {
   local line
   line=$("$ADB" logcat -d -v brief 2>/dev/null | tr -d '\r' | grep "OPEN_DOCUMENT" | grep "PickActivity" | tail -n 1)
   echo "$label picker intent: $line"
-  if ! echo "$line" | grep -q "typ=$expected "; then
+  if ! echo "$line" | grep -Fq "typ=$expected "; then
     fail "$label picker used the wrong type (expected $expected): $line"
   fi
 }
