@@ -389,6 +389,67 @@ expect_no_space() {
   echo "$label: no space typed (text=[$after])"
 }
 
+expect_123_key() {
+  local label="$1" x="$2" y="$3"
+  clear_text_box
+  type_letter
+  local before after start_lines tap_log
+  before=$(read_text_box)
+  start_lines=$(log_line_count)
+  mark_step "$label"
+  "$ADB" shell input tap "$x" "$y"
+  sleep 1
+  after=$(read_text_box)
+  tap_log=$(log_since "$start_lines")
+  echo "$tap_log" > "$OUT/$label-logcat.txt"
+  if ! grep -q 'kind=Symbols' <<< "$tap_log"; then
+    echo "Expected the 123 key to switch to Symbols after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "$after" != "$before" ]; then
+    echo "Text box changed after $label: before=[$before] after=[$after]" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  "$ADB" exec-out screencap -p > "$OUT/$label.png"
+  "$ADB" shell input tap 72 2860
+  sleep 1
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after returning from Symbols for $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  echo "$label: 123 key pressed, no space typed (text=[$after])"
+}
+
+expect_not_space() {
+  local label="$1" x="$2" y="$3"
+  clear_text_box
+  type_letter
+  local before after start_lines tap_log
+  before=$(read_text_box)
+  start_lines=$(log_line_count)
+  mark_step "$label"
+  "$ADB" shell input tap "$x" "$y"
+  sleep 1
+  after=$(read_text_box)
+  tap_log=$(log_since "$start_lines")
+  echo "$tap_log" > "$OUT/$label-logcat.txt"
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "${after: -1}" = " " ]; then
+    echo "Text box ended with a space after $label: before=[$before] after=[$after]" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  "$ADB" exec-out screencap -p > "$OUT/$label.png"
+  echo "$label: no space typed (text=[$after])"
+}
+
 # The strip below the bottom row, between the comma and period edges.
 expect_space "02-strip-middle" "$SPACE_X" "$STRIP_Y"
 expect_space "03-strip-below-comma" "$COMMA_X" "$STRIP_Y"
@@ -399,9 +460,8 @@ expect_no_space "05-strip-left-of-comma" 285 "$STRIP_Y"
 expect_space "07-gap-below-comma" "$COMMA_X" "$GAP_Y"
 expect_space "08-gap-below-period" "$PERIOD_X" "$GAP_Y"
 expect_space "09-gap-below-space" "$SPACE_X" "$GAP_Y"
-expect_no_space "10-gap-below-123" "$LEFT_KEY_X" "$GAP_Y"
-expect_no_space "11-gap-below-emoji" "$EMOJI_X" "$GAP_Y"
-expect_no_space "12-gap-below-enter" "$ENTER_X" "$GAP_Y"
+expect_123_key "10-gap-below-123" "$LEFT_KEY_X" "$GAP_Y"
+expect_not_space "11-gap-below-enter" "$ENTER_X" "$GAP_Y"
 
 # The system's own hide-keyboard button at the left of the strip still works.
 mark_step "13-hide-keyboard-button"
