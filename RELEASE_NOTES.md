@@ -2,19 +2,21 @@ This is an update to benboard, an Android keyboard with a dark, SwiftKey-style l
 
 **benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/).** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-**If you have benboard 1.0 or 1.0.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get the fixes from [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1).
+**If you have benboard 1.0 or 1.0.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1).
 
 ## What's new
 
-- **SwiftKey phrases.** **Import SwiftKey words** now takes `vocabulary.txt` and `dynamic.lm` together. `dynamic.lm` adds the phrases of two to four words that SwiftKey learned, and they show up in next-word predictions. Either file works on its own, and the screen says what the other would add.
+- **SwiftKey phrases.** **Import SwiftKey words** now takes `vocabulary.txt` and `dynamic.lm` together. `dynamic.lm` adds the phrases of two to four words that SwiftKey learned, and they can show up in next-word predictions. Either file works on its own, and the screen says what the other would add.
 - **It keeps learning.** Imported phrases are a starting point. benboard keeps learning from your typing, so the phrases you use get stronger and new ones are added.
-- **Take it back out.** **Undo import** and **Remove imported SwiftKey words and phrases** take out exactly what was imported. Words and phrases you typed yourself are kept.
+- **Take it back out.** **Undo import** takes out everything you've imported from SwiftKey for that language, including earlier imports. **Remove imported SwiftKey words and phrases** does the same for every language. Words and phrases you typed yourself are kept.
 
 ### Importing your files
 
 If you back up SwiftKey to OneDrive, both files are usually under **Apps > SwiftKey**. Copy them to your phone, then open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick them. The files are read on your phone; nothing is uploaded.
 
-Very large files are trimmed to fit benboard's dictionary, and the screen says how many phrases were left out. **Before a large import,** export a backup in **Settings > Miscellaneous > Export configuration**. A backup includes your learned words and what was imported, so importing it puts things back the way they were.
+Large files are trimmed to fit benboard's dictionary, and the screen says how many phrases were left out. A file over 32 MB is refused with a message.
+
+A large import can push out some of the oldest words benboard has learned from you, so export a backup first in **Settings > Miscellaneous > Export configuration**. If you import that backup later, it replaces everything in benboard, including anything added since.
 
 The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 

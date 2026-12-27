@@ -9,7 +9,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 ### Added
 
 - Import SwiftKey's learned phrases from `dynamic.lm` as well as its words from `vocabulary.txt`. The importer reads the words, the phrases of two to four words, and their counts, and adds them to the learned history that benboard uses for next-word predictions. `Import SwiftKey words` now lets you pick both files at once; either file works on its own, and the screen says what the other would add. SwiftKey's 74 built-in starter words are left out.
-- Undo and removal take out exactly what was imported. Words are removed from the personal dictionary; imported phrase counts are subtracted from the learned history, so phrases you typed yourself stay.
+- Undo and removal take out what was imported from SwiftKey: **Undo import** for the current language, including earlier imports, and **Remove imported SwiftKey words and phrases** for every language. Words are removed from the personal dictionary; imported phrase counts are subtracted from the learned history, so phrases you typed yourself stay.
 - Backup and restore include the import record, so undo still works after restoring a backup.
 
 ### Changed
@@ -19,7 +19,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 ### Fixed
 
-- Words that are only in your personal dictionary, including imported ones, are now learned when you type them.
+- Words that are only in your personal dictionary, including imported ones, are now learned the first time you type them. Before, that took a second time.
 
 ## 1.0.1
 
