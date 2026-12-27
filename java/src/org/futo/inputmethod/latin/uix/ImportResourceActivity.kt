@@ -1643,6 +1643,8 @@ class ImportResourceActivity : ComponentActivity() {
         if (intent == null) return emptyList()
         val fromExtra = intent.getStringArrayListExtra(EXTRA_IMPORT_URIS)
         if (!fromExtra.isNullOrEmpty()) return fromExtra.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+        val fromArray = intent.getStringArrayExtra(EXTRA_IMPORT_URIS)
+        if (!fromArray.isNullOrEmpty()) return fromArray.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
         val clip = intent.clipData
         if (clip != null && clip.itemCount > 0) {
             val list = ArrayList<Uri>()

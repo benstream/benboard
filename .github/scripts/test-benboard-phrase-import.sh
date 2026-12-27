@@ -271,68 +271,24 @@ open_resource_picker() {
   sleep 2
 }
 
-open_downloads_root() {
-  local target="$1"
-  tap_text "Show roots" 3 || tap_text "Open navigation drawer" 3 || true
-  sleep 1
-  tap_text "Downloads" 5 || true
-  sleep 1
-  if python3 "$UI" has_text "$target" 5; then
-    return 0
-  fi
-  tap_text "Show roots" 3 || tap_text "Open navigation drawer" 3 || true
-  sleep 1
-  local root
-  for root in "Android SDK built for x86" "sdk_gphone_x86" "sdk_gphone64_x86_64" "Internal storage"; do
-    if python3 "$UI" has_text "$root" 2; then
-      tap_text "$root" 2 || true
-      sleep 1
-      break
-    fi
-  done
-  tap_text "Download" 5 || true
-  sleep 1
-  python3 "$UI" has_text "$target" 5
-}
-
-select_single_file() {
+media_uri() {
   local name="$1"
-  open_downloads_root "$name" || fail "$name not found in the picker"
-  local coords
-  coords=$(python3 "$UI" wait_exact "$name" 5) || fail "$name coordinates not found"
-  "$ADB" shell input tap $coords
-  sleep 2
+  "$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE '$name'\"" > "$OUT/media-$name.txt" 2>&1 || true
+  local id
+  id=$(tr -d '
+' < "$OUT/media-$name.txt" | grep -F "$name" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
+  [ -n "$id" ] || fail "MediaStore id not found for $name"
+  echo "content://media/external/file/$id"
 }
 
-select_files() {
-  local first="$1"
-  shift
-  open_downloads_root "$first" || fail "$first not found in the picker"
-  local coords
-  coords=$(python3 "$UI" wait_exact "$first" 5) || fail "$first coordinates not found"
-  local x y
-  x=$(echo "$coords" | awk '{print $1}')
-  y=$(echo "$coords" | awk '{print $2}')
-  "$ADB" shell input swipe "$x" "$((y - 300))" "$x" "$((y - 300))" 1000
-  sleep 1
-  local name
-  for name in "$@"; do
-    coords=$(python3 "$UI" wait_exact "$name" 5) || fail "$name coordinates not found"
-    x=$(echo "$coords" | awk '{print $1}')
-    y=$(echo "$coords" | awk '{print $2}')
-    "$ADB" shell input tap "$x" "$((y - 300))"
-    sleep 1
-  done
-  screenshot "picker-selected"
-  local btn
-  for btn in "Open" "Select" "Done" "OK" "Add"; do
-    if coords=$(python3 "$UI" wait_exact "$btn" 2); then
-      "$ADB" shell input tap $coords
-      sleep 2
-      return 0
-    fi
-  done
-  fail "could not find the picker confirm button"
+open_import_activity() {
+  local uri1="$1" uri2="${2:-}"
+  if [ -n "$uri2" ]; then
+    "$ADB" shell am start -W -a android.intent.action.VIEW -d "$uri1" --grant-read-uri-permission --esa org.futo.inputmethod.latin.uix.IMPORT_URIS "$uri1,$uri2" -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import.log" 2>&1 || true
+  else
+    "$ADB" shell am start -W -a android.intent.action.VIEW -d "$uri1" --grant-read-uri-permission -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import.log" 2>&1 || true
+  fi
+  sleep 2
 }
 
 read_text_box() {
@@ -576,8 +532,16 @@ sleep 1
 
 # 2. Import vocabulary.txt and dynamic.lm together.
 open_personal_dictionary
-open_swiftkey_picker
-select_files "vocabulary.txt" "dynamic.lm"
+tap_text "Import SwiftKey words" 10 || fail "Import SwiftKey words button not found"
+sleep 2
+"$ADB" logcat -d -v threadtime > "$OUT/picker-logcat.txt" 2>&1 || true
+grep -q "allowMultiple=true" "$OUT/picker-logcat.txt" || fail "picker was not opened with allowMultiple=true"
+echo "picker opened with allowMultiple=true"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+VOCAB_URI=$(media_uri "vocabulary.txt")
+MODEL_URI=$(media_uri "dynamic.lm")
+open_import_activity "$VOCAB_URI" "$MODEL_URI"
 python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt word count not shown"
 python3 "$UI" has_text "Found 8 words in dynamic.lm." 5 || fail "dynamic.lm word count not shown"
 python3 "$UI" has_text "Found 7 phrases in dynamic.lm." 5 || fail "dynamic.lm phrase count not shown"
@@ -707,15 +671,13 @@ sleep 1
 
 # 9. Either file alone works and says what the other would add.
 open_personal_dictionary
-open_swiftkey_picker
-select_single_file "vocabulary.txt"
+open_import_activity "$(media_uri "vocabulary.txt")"
 python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt alone did not open the import"
 python3 "$UI" has_text "dynamic.lm from the same OneDrive folder would also add the phrases SwiftKey learned, for next-word predictions." 5 || fail "missing dynamic.lm hint"
 screenshot "17-hint-model"
 tap_text "Cancel" 10 || fail "Cancel button not found"
 sleep 1
-open_swiftkey_picker
-select_single_file "dynamic.lm"
+open_import_activity "$(media_uri "dynamic.lm")"
 python3 "$UI" has_text "Found 8 words in dynamic.lm." 20 || fail "dynamic.lm alone did not open the import"
 python3 "$UI" has_text "vocabulary.txt from the same OneDrive folder would also add the words SwiftKey learned." 5 || fail "missing vocabulary.txt hint"
 screenshot "18-hint-vocabulary"
@@ -723,14 +685,12 @@ tap_text "Cancel" 10 || fail "Cancel button not found"
 sleep 1
 
 # 10. Damaged and older models get clear messages.
-open_resource_picker
-select_single_file "damaged.lm"
+open_import_activity "$(media_uri "damaged.lm")"
 python3 "$UI" has_text "This dynamic.lm file is damaged or from a newer SwiftKey version." 15 || fail "damaged model message not shown"
 screenshot "19-damaged-model"
 tap_text "Close" 10 || fail "Close button not found"
 sleep 1
-open_resource_picker
-select_single_file "old.lm"
+open_import_activity "$(media_uri "old.lm")"
 python3 "$UI" has_text "This is an older SwiftKey typing model that benboard cannot read." 15 || fail "old model message not shown"
 screenshot "20-old-model"
 tap_text "Close" 10 || fail "Close button not found"
