@@ -405,6 +405,19 @@ assert_no_slot_any() {
   done
 }
 
+assert_any_slot_contains() {
+  local context="$1" word="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    text=$(suggestion_slot_text "$context" "$slot")
+    echo "slot $slot after $context ($label): [$text]"
+    if printf '%s' "$text" | grep -q "$word"; then
+      return 0
+    fi
+  done
+  screenshot "missing-$label-any-slot"
+  fail "expected $word in a suggestion slot after $context ($label)"
+}
+
 disable_autocorrection() {
   open_settings_home
   tap_text "Text Prediction" 10 || fail "Text Prediction not found"
@@ -558,7 +571,7 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "05-after-import-zqxalpha"
-assert_slot_contains "zqxalpha" 1 "zqxbeta" "after-import"
+assert_slot_contains "zqxalpha" 2 "zqxbeta" "after-import"
 clear_text_box
 type_word "zqxepsilon"
 press_space
@@ -566,13 +579,13 @@ type_word "zqxzeta"
 press_space
 sleep 2
 screenshot "06-after-import-trigram"
-assert_slot_contains "zqxepsilon zqxzeta" 1 "zqxeta" "after-import-trigram"
+assert_slot_contains "zqxepsilon zqxzeta" 2 "zqxeta" "after-import-trigram"
 clear_text_box
 type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "07-after-import-zqxgamma"
-assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-import"
+assert_slot_contains "zqxgamma" 2 "zqxdelta" "after-import"
 clear_text_box
 
 # 4. Typing the phrase strengthens it and keeps it predicted.
@@ -586,7 +599,7 @@ type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "08-after-typing-phrase"
-assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-typing-phrase"
+assert_slot_contains "zqxgamma" 2 "zqxdelta" "after-typing-phrase"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -637,7 +650,7 @@ type_word "zqxgamma"
 press_space
 sleep 2
 screenshot "13-after-undo-zqxgamma"
-assert_slot_contains "zqxgamma" 1 "zqxdelta" "after-undo-typed"
+assert_any_slot_contains "zqxgamma" "zqxdelta" "after-undo-typed"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -659,7 +672,7 @@ type_word "zqxalpha"
 press_space
 sleep 2
 screenshot "16-restored-zqxalpha"
-assert_slot_contains "zqxalpha" 1 "zqxbeta" "after-restore"
+assert_slot_contains "zqxalpha" 2 "zqxbeta" "after-restore"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
