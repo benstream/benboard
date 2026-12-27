@@ -49,17 +49,23 @@ if [ -e /dev/kvm ]; then
   sudo chmod 666 /dev/kvm || true
 fi
 
-# Wait for any emulator left by an earlier test step to shut down.
-for i in $(seq 1 60); do
+# Stop any emulator left by an earlier test step and reset adb.
+"$ADB" devices > "$OUT/adb-devices-before.txt" 2>&1 || true
+for d in $("$ADB" devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && $1 ~ /^emulator-/ {print $1}'); do
+  "$ADB" -s "$d" emu kill >/dev/null 2>&1 || true
+done
+pkill -f qemu-system >/dev/null 2>&1 || true
+sleep 2
+"$ADB" kill-server >/dev/null 2>&1 || true
+"$ADB" start-server >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
   LEFT=$("$ADB" devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && $1 ~ /^emulator-/ {print $1}')
   if [ -z "$LEFT" ]; then
     break
   fi
-  for d in $LEFT; do
-    "$ADB" -s "$d" emu kill >/dev/null 2>&1 || true
-  done
   sleep 1
 done
+"$ADB" devices > "$OUT/adb-devices-after.txt" 2>&1 || true
 
 if ! printf 'no\n' | "$AVDMANAGER" create avd -n "$AVD_NAME" -k "system-images;android-30;google_apis;x86_64" --force > "$OUT/avd-create.log" 2>&1; then
   echo "avdmanager failed to create the AVD" >&2
