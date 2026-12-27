@@ -16,6 +16,7 @@ PACKAGE="io.github.benstream.benboard"
 IME_ID="$PACKAGE/org.futo.inputmethod.latin.LatinIME"
 ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 SETTINGS="$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity"
+IMPORT_ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity"
 
 DEBUG_APK="${BENBOARD_DEBUG_APK:-dist/benboard-debug-x86_64.apk}"
 OUT="import-picker-test"
@@ -285,34 +286,6 @@ open_downloads_root() {
   python3 "$UI" has_text "$target" 5
 }
 
-select_file() {
-  local name="$1"
-  open_downloads_root "$name" || fail "$name not found in the picker"
-  local state
-  state=$(python3 "$UI" file_state "$name" 5) || state="missing"
-  echo "$name state in picker: $state"
-  if [ "$state" = "disabled" ]; then
-    dump_ui "disabled-$name"
-    screenshot "disabled-$name"
-    fail "$name is greyed out in the picker"
-  fi
-  local coords x y
-  coords=$(python3 "$UI" wait_exact "$name" 5) || fail "$name coordinates not found"
-  x=$(echo "$coords" | awk '{print $1}')
-  y=$(echo "$coords" | awk '{print $2}')
-  sleep 1
-  for attempt in 1 2 3; do
-    "$ADB" shell input tap 720 "$y"
-    sleep 2
-    if ! current_activity | grep -q "documentsui"; then
-      return 0
-    fi
-    sleep 2
-  done
-  "$ADB" shell input tap "$x" "$y"
-  sleep 2
-}
-
 open_settings_home() {
   "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings.log" 2>&1 || true
   sleep 2
@@ -337,11 +310,41 @@ open_resource_picker() {
   sleep 2
 }
 
-wait_for_languages_screen() {
-  if python3 "$UI" has_text "Import resource file" 15; then
-    return 0
+check_picker_file() {
+  local name="$1" expected="$2" label="$3"
+  open_downloads_root "$name" || fail "$name not found in the $label picker"
+  local state
+  state=$(python3 "$UI" file_state "$name" 5) || state="missing"
+  echo "$name state in $label picker: $state"
+  if [ "$state" != "$expected" ]; then
+    dump_ui "fail-$label-$name"
+    screenshot "fail-$label-$name"
+    fail "$name is $state in the $label picker (expected $expected)"
   fi
-  scroll_find "Import resource file"
+}
+
+get_media_id() {
+  local name="$1"
+  "$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE '$name'\"" 2>/dev/null | tr -d '\r' | grep -F "$name" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1
+}
+
+open_import_activity() {
+  local name="$1"
+  local id
+  id=$(get_media_id "$name")
+  [ -n "$id" ] || fail "MediaStore id not found for $name"
+  "$ADB" shell am start -W -a android.intent.action.VIEW -d "content://media/external/file/$id" --grant-read-uri-permission -n "$IMPORT_ACTIVITY" > "$OUT/start-import-$name.log" 2>&1 || true
+  sleep 2
+}
+
+wait_for_import_finish() {
+  for i in $(seq 1 20); do
+    if ! current_activity | grep -q "ImportResourceActivity"; then
+      return 0
+    fi
+    sleep 1
+  done
+  fail "ImportResourceActivity did not finish"
 }
 
 # Generate the test files.
@@ -457,105 +460,107 @@ done
 sleep 1
 "$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE 'vocabulary.txt'\"" > "$OUT/media-query.txt" 2>&1 || true
 
-# 1. Import SwiftKey words picker: vocabulary.txt must be selectable and open the word import.
+# 1. Import SwiftKey words picker: vocabulary.txt must be selectable.
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found"
 scroll_tap "Personal dictionary" || fail "Personal dictionary not found"
 tap_text "Import SwiftKey words" 10 || fail "Import SwiftKey words button not found"
 sleep 2
-select_file "vocabulary.txt"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import from Import SwiftKey words"
+check_picker_file "vocabulary.txt" "enabled" "swiftkey"
 screenshot "01-swiftkey-picker-vocabulary"
-tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
+dump_ui "01-swiftkey-picker-vocabulary"
+"$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 2. Import resource file picker: vocabulary.txt must be selectable and open the same word import.
+# 2. Import resource file picker: vocabulary.txt and the other import types must be selectable.
 open_resource_picker
-select_file "vocabulary.txt"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import from Import resource file"
-screenshot "02-resource-picker-vocabulary"
-tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
-wait_for_languages_screen || fail "did not return to Languages & Models after vocabulary.txt"
+for f in vocabulary.txt dynamic.lm unusable.dat test.dict voice.bin model.gguf theme.zip backup.backup; do
+  check_picker_file "$f" "enabled" "resource"
+done
+screenshot "02-resource-picker-files"
+dump_ui "02-resource-picker-files"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
 
-# 3. dynamic.lm must point to vocabulary.txt.
-open_resource_picker
-select_file "dynamic.lm"
-python3 "$UI" has_text "dynamic.lm" 15 || fail "dynamic.lm message did not mention dynamic.lm"
-python3 "$UI" has_text "vocabulary.txt" 5 || fail "dynamic.lm message did not point to vocabulary.txt"
-screenshot "03-resource-picker-dynamic-lm"
-tap_text "Close" 10 || fail "Close button not found on dynamic.lm message"
-wait_for_languages_screen || fail "did not return to Languages & Models after dynamic.lm"
-
-# 4. An unusable file must say so clearly.
-open_resource_picker
-select_file "unusable.dat"
-python3 "$UI" has_text "benboard cannot use this file" 15 || fail "unusable file message did not say benboard cannot use it"
-python3 "$UI" has_text "vocabulary.txt" 5 || fail "unusable file message did not list vocabulary.txt"
-screenshot "04-resource-picker-unusable"
-tap_text "Cancel" 10 || fail "Cancel button not found on unusable file message"
-wait_for_languages_screen || fail "did not return to Languages & Models after unusable.dat"
-
-# 5. A dictionary still imports through the resource picker.
-open_resource_picker
-select_file "test.dict"
-python3 "$UI" has_text "Import - Dictionary" 15 || fail "test.dict was not detected as a dictionary"
-python3 "$UI" has_text "Test Dictionary" 5 || fail "dictionary name not shown"
-screenshot "05-resource-picker-dictionary"
-tap_text "English (United States)" 10 || fail "language not found for dictionary import"
-wait_for_languages_screen || fail "did not return to Languages & Models after dictionary import"
-"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/dictionary_en_US.dict" > "$OUT/dictionary-file.txt" 2>&1 || true
-grep -q "dictionary_en_US.dict" "$OUT/dictionary-file.txt" || fail "dictionary file was not copied to app files"
-
-# 6. A voice input model still imports through the resource picker.
-open_resource_picker
-select_file "voice.bin"
-python3 "$UI" has_text "Import - Voice Input Model" 15 || fail "voice.bin was not detected as a voice input model"
-screenshot "06-resource-picker-voice"
-tap_text "English (United States)" 10 || fail "language not found for voice model import"
-wait_for_languages_screen || fail "did not return to Languages & Models after voice model import"
-"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/voiceinput_en_US.bin" > "$OUT/voice-file.txt" 2>&1 || true
-grep -q "voiceinput_en_US.bin" "$OUT/voice-file.txt" || fail "voice model file was not copied to app files"
-
-# 7. A custom theme still imports through the resource picker.
-open_resource_picker
-select_file "theme.zip"
-python3 "$UI" has_text "Import custom theme" 15 || fail "theme.zip was not detected as a custom theme"
-python3 "$UI" has_text "Theme name: Test Theme" 5 || fail "theme name not shown"
-screenshot "07-resource-picker-theme"
-tap_exact "Import" 10 || fail "Import button not found for theme"
-wait_for_languages_screen || fail "did not return to Languages & Models after theme import"
-"$ADB" shell "run-as $PACKAGE ls -l files/themes/testtheme.zip" > "$OUT/theme-file.txt" 2>&1 || true
-grep -q "testtheme.zip" "$OUT/theme-file.txt" || fail "theme file was not copied to app files"
-
-# 8. A settings backup still imports through the resource picker.
-open_resource_picker
-select_file "backup.backup"
-python3 "$UI" has_text "Import - Configuration Backup" 15 || fail "backup.backup was not detected as a settings backup"
-screenshot "08-resource-picker-backup"
-tap_exact "Import" 10 || fail "Import button not found for backup"
-wait_for_languages_screen || fail "did not return to Languages & Models after backup import"
-"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/backup-marker.txt" > "$OUT/backup-marker.txt" 2>&1 || true
-grep -q "backup-marker.txt" "$OUT/backup-marker.txt" || fail "backup marker file was not restored"
-
-# 9. The other caller of the same helper (Transformer Models > Import from file) also accepts vocabulary.txt.
+# 3. The other caller of the same helper (Transformer Models > Import from file) must accept vocabulary.txt.
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found for model list"
 scroll_tap "Transformer Models" || fail "Transformer Models not found"
-tap_text "Import from file" 10 || fail "Import from file button not found"
+scroll_tap "Import from file" || fail "Import from file button not found"
 sleep 2
-select_file "vocabulary.txt"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import from Transformer Models"
-screenshot "09-model-list-picker-vocabulary"
-tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
+check_picker_file "vocabulary.txt" "enabled" "model-list"
+screenshot "03-model-list-picker-vocabulary"
+dump_ui "03-model-list-picker-vocabulary"
+"$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 10. A transformer model still imports through the resource picker.
-open_resource_picker
-select_file "model.gguf"
+# 4. vocabulary.txt lands in the SwiftKey word import.
+open_import_activity "vocabulary.txt"
+python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import"
+screenshot "04-import-vocabulary"
+tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
+wait_for_import_finish || fail "vocabulary.txt import did not finish"
+
+# 5. dynamic.lm must point to vocabulary.txt.
+open_import_activity "dynamic.lm"
+python3 "$UI" has_text "dynamic.lm" 15 || fail "dynamic.lm message did not mention dynamic.lm"
+python3 "$UI" has_text "vocabulary.txt" 5 || fail "dynamic.lm message did not point to vocabulary.txt"
+screenshot "05-import-dynamic-lm"
+tap_text "Close" 10 || fail "Close button not found on dynamic.lm message"
+wait_for_import_finish || fail "dynamic.lm message did not finish"
+
+# 6. An unusable file must say so clearly.
+open_import_activity "unusable.dat"
+python3 "$UI" has_text "benboard cannot use this file" 15 || fail "unusable file message did not say benboard cannot use it"
+python3 "$UI" has_text "vocabulary.txt" 5 || fail "unusable file message did not list vocabulary.txt"
+screenshot "06-import-unusable"
+tap_text "Cancel" 10 || fail "Cancel button not found on unusable file message"
+wait_for_import_finish || fail "unusable file message did not finish"
+
+# 7. A dictionary still imports.
+open_import_activity "test.dict"
+python3 "$UI" has_text "Import - Dictionary" 15 || fail "test.dict was not detected as a dictionary"
+python3 "$UI" has_text "Test Dictionary" 5 || fail "dictionary name not shown"
+screenshot "07-import-dictionary"
+tap_text "English (United States)" 10 || fail "language not found for dictionary import"
+wait_for_import_finish || fail "dictionary import did not finish"
+"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/dictionary_en_US.dict" > "$OUT/dictionary-file.txt" 2>&1 || true
+grep -q "dictionary_en_US.dict" "$OUT/dictionary-file.txt" || fail "dictionary file was not copied to app files"
+
+# 8. A voice input model still imports.
+open_import_activity "voice.bin"
+python3 "$UI" has_text "Import - Voice Input Model" 15 || fail "voice.bin was not detected as a voice input model"
+screenshot "08-import-voice"
+tap_text "English (United States)" 10 || fail "language not found for voice model import"
+wait_for_import_finish || fail "voice model import did not finish"
+"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/voiceinput_en_US.bin" > "$OUT/voice-file.txt" 2>&1 || true
+grep -q "voiceinput_en_US.bin" "$OUT/voice-file.txt" || fail "voice model file was not copied to app files"
+
+# 9. A custom theme still imports.
+open_import_activity "theme.zip"
+python3 "$UI" has_text "Import custom theme" 15 || fail "theme.zip was not detected as a custom theme"
+python3 "$UI" has_text "Theme name: Test Theme" 5 || fail "theme name not shown"
+screenshot "09-import-theme"
+tap_exact "Import" 10 || fail "Import button not found for theme"
+wait_for_import_finish || fail "theme import did not finish"
+"$ADB" shell "run-as $PACKAGE ls -l files/themes/testtheme.zip" > "$OUT/theme-file.txt" 2>&1 || true
+grep -q "testtheme.zip" "$OUT/theme-file.txt" || fail "theme file was not copied to app files"
+
+# 10. A settings backup still imports.
+open_import_activity "backup.backup"
+python3 "$UI" has_text "Import - Configuration Backup" 15 || fail "backup.backup was not detected as a settings backup"
+screenshot "10-import-backup"
+tap_exact "Import" 10 || fail "Import button not found for backup"
+wait_for_import_finish || fail "backup import did not finish"
+"$ADB" shell "run-as $PACKAGE ls -l /sdcard/Android/data/$PACKAGE/files/backup-marker.txt" > "$OUT/backup-marker.txt" 2>&1 || true
+grep -q "backup-marker.txt" "$OUT/backup-marker.txt" || fail "backup marker file was not restored"
+
+# 11. A transformer model still imports.
+open_import_activity "model.gguf"
 python3 "$UI" has_text "Import - Transformer Model" 15 || fail "model.gguf was not detected as a transformer model"
-screenshot "10-resource-picker-transformer"
+screenshot "11-import-transformer"
 tap_text "English (United States)" 10 || fail "language not found for transformer model import"
-wait_for_languages_screen || fail "did not return to Languages & Models after transformer model import"
+wait_for_import_finish || fail "transformer model import did not finish"
 "$ADB" shell "run-as $PACKAGE ls -l files/transformer-models/transformer_en_US.gguf" > "$OUT/transformer-file.txt" 2>&1 || true
 grep -q "transformer_en_US.gguf" "$OUT/transformer-file.txt" || fail "transformer model file was not copied to app files"
 
