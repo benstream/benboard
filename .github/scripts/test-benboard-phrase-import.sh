@@ -610,6 +610,10 @@ sleep 1
 TYPED_PHRASE=$(read_text_box)
 echo "typed phrase: [$TYPED_PHRASE]"
 printf '%s' "$TYPED_PHRASE" | grep -q "zqxdelta" || fail "typed phrase was not committed as typed: [$TYPED_PHRASE]"
+# Close the text box so the IME finishes input and flushes its learned counts to disk
+# before the settings screen force-stops the app.
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
 set_autocorrection false
 open_text_box
 clear_text_box
