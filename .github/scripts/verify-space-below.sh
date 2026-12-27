@@ -323,6 +323,11 @@ expect_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
   if ! grep -q 'KeyboardState: onPressKey' <<< "$tap_log"; then
     echo "Expected a key press after $label" >&2
     save_failure "$label"
@@ -365,6 +370,11 @@ expect_no_space() {
   after=$(read_text_box)
   tap_log=$(log_since "$start_lines")
   echo "$tap_log" > "$OUT/$label-logcat.txt"
+  if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
   if grep -q 'KeyboardState: onPressKey' <<< "$tap_log"; then
     echo "Unexpected key press after $label" >&2
     save_failure "$label"
@@ -383,7 +393,7 @@ expect_no_space() {
 expect_space "02-strip-middle" "$SPACE_X" "$STRIP_Y"
 expect_space "03-strip-below-comma" "$COMMA_X" "$STRIP_Y"
 expect_space "04-strip-below-period" "$PERIOD_X" "$STRIP_Y"
-expect_no_space "05-strip-left-of-comma" 266 "$STRIP_Y"
+expect_no_space "05-strip-left-of-comma" 285 "$STRIP_Y"
 
 # The gap inside the keyboard view, just above the strip.
 expect_space "07-gap-below-comma" "$COMMA_X" "$GAP_Y"
