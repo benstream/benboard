@@ -329,6 +329,19 @@ jobs:
           APK=$(ls build/outputs/apk/swiftkey/debug/*.apk | head -n 1)
           cp "$APK" dist/benboard-debug-x86_64.apk
 
+      - name: Test import file picker
+        env:
+          BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
+        run: bash .github/scripts/test-benboard-import-picker.sh
+
+      - name: Upload import picker test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: import-picker-test
+          path: import-picker-test/
+          if-no-files-found: warn
+
       - name: Generate temporary release key for CI
         run: |
           set -euo pipefail
@@ -464,25 +477,12 @@ jobs:
           BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
         run: bash .github/scripts/test-benboard-crash-dialog.sh
 
-      - name: Test import file picker
-        env:
-          BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
-        run: bash .github/scripts/test-benboard-import-picker.sh
-
       - name: Upload crash dialog test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: crash-dialog-test
           path: crash-test/
-          if-no-files-found: warn
-
-      - name: Upload import picker test output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: import-picker-test
-          path: import-picker-test/
           if-no-files-found: warn
 
       - name: Upload release screenshots
