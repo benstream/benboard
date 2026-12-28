@@ -632,7 +632,9 @@ if ! wait_keyboard_visible "after-ime-switcher"; then
   exit 1
 fi
 
-# Swipes from the bottom edge go to the system and type nothing.
+# Swipes from the bottom edge go to the system and type nothing. A fast swipe goes
+# home and resumes the launcher. A swipe up and hold opens the recents overview,
+# which sits over the app while its activity stays resumed, so accept either.
 wait_launcher_resumed() {
   local label="$1"
   for i in $(seq 1 20); do
@@ -645,46 +647,131 @@ wait_launcher_resumed() {
   return 1
 }
 
-check_swipe_types_nothing() {
-  local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6"
-  clear_text_box
-  type_letter
-  local before after start_lines swipe_log
-  before=$(read_text_box)
-  start_lines=$(log_line_count)
-  mark_step "$label"
-  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$duration"
-  sleep 2
-  swipe_log=$(log_since "$start_lines")
-  echo "$swipe_log" > "$OUT/$label-logcat.txt"
-  "$ADB" exec-out screencap -p > "$OUT/$label.png"
-  if grep -q 'KeyboardState: onPressKey' <<< "$swipe_log"; then
-    echo "Bottom swipe $label pressed a key" >&2
-    save_failure "$label"
-    exit 1
-  fi
-  if ! wait_launcher_resumed "$label"; then
-    echo "Bottom swipe $label did not leave the activity" >&2
-    save_failure "$label"
-    exit 1
-  fi
-  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
-  if ! wait_keyboard_visible "$label-reopen"; then
-    echo "Keyboard did not come back after $label" >&2
-    save_failure "$label-reopen"
-    exit 1
-  fi
-  after=$(read_text_box)
-  if [ "${after: -1}" = " " ]; then
-    echo "Bottom swipe $label typed a space: before=[$before] after=[$after]" >&2
-    save_failure "$label"
-    exit 1
-  fi
-  echo "$label: no space typed (before=[$before] after=[$after])"
+wait_system_took_swipe() {
+  local label="$1" activity_dump window_dump
+  for i in $(seq 1 20); do
+    activity_dump=$("$ADB" shell dumpsys activity activities 2>/dev/null)
+    if grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)' <<< "$activity_dump"; then
+      echo "Launcher resumed for $label"
+      return 0
+    fi
+    window_dump=$("$ADB" shell dumpsys window windows 2>/dev/null)
+    if grep -q 'mRecentsAnimationController=' <<< "$window_dump"; then
+      echo "Recents overview is showing for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
 }
 
-check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200
-check_swipe_types_nothing "16-app-switch-swipe" 720 3100 720 1700 1500
+wait_activity_resumed() {
+  local label="$1"
+  for i in $(seq 1 20); do
+    if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq "(mResumedActivity|topResumedActivity|ResumedActivity).*${ACTIVITY}"; then
+      echo "Activity resumed for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+check_swipe_types_nothing() {
+  local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6" allow_recents="$7"
+  local attempt before after start_lines swipe_log window_dump
+  for attempt in 1 2 3; do
+    clear_text_box
+    type_letter
+    before=$(read_text_box)
+    start_lines=$(log_line_count)
+    mark_step "$label"
+    "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$duration"
+    sleep 2
+    swipe_log=$(log_since "$start_lines")
+    echo "$swipe_log" > "$OUT/$label-logcat.txt"
+    "$ADB" exec-out screencap -p > "$OUT/$label.png"
+    if grep -q 'KeyboardState: onPressKey' <<< "$swipe_log"; then
+      echo "Bottom swipe $label pressed a key" >&2
+      save_failure "$label"
+      exit 1
+    fi
+    if ! grep -q 'is stealing touch from' <<< "$swipe_log"; then
+      echo "Bottom swipe $label did not reach the system gesture monitor" >&2
+      save_failure "$label"
+      exit 1
+    fi
+    if [ "$allow_recents" = "1" ]; then
+      if ! wait_system_took_swipe "$label"; then
+        echo "Bottom swipe $label did not leave the activity" >&2
+        save_failure "$label"
+        exit 1
+      fi
+    elif ! wait_launcher_resumed "$label"; then
+      window_dump=$("$ADB" shell dumpsys window windows 2>/dev/null)
+      if [ "$attempt" -lt 3 ] && grep -q 'mRecentsAnimationController=' <<< "$window_dump"; then
+        echo "::warning::Home swipe $label attempt $attempt opened the recents overview instead of going home; retrying the gesture" >&2
+        cp "$OUT/$label-logcat.txt" "$OUT/$label-attempt$attempt-logcat.txt"
+        cp "$OUT/$label.png" "$OUT/$label-attempt$attempt.png"
+        for i in 1 2 3; do
+          "$ADB" shell input keyevent KEYCODE_HOME
+          sleep 1
+          if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+            break
+          fi
+        done
+        "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
+        if ! wait_activity_resumed "$label-reopen"; then
+          echo "Activity did not come back after $label retry" >&2
+          save_failure "$label-reopen"
+          exit 1
+        fi
+        if ! wait_keyboard_visible "$label-reopen"; then
+          echo "Keyboard did not come back after $label retry" >&2
+          save_failure "$label-reopen"
+          exit 1
+        fi
+        continue
+      fi
+      echo "Bottom swipe $label did not go home" >&2
+      save_failure "$label"
+      exit 1
+    fi
+    # The recents overview can sit over the app after a swipe up and hold; go home to
+    # close it before starting the activity again.
+    if ! "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+      for i in 1 2 3; do
+        "$ADB" shell input keyevent KEYCODE_HOME
+        sleep 1
+        if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+          break
+        fi
+      done
+    fi
+    "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
+    if ! wait_activity_resumed "$label-reopen"; then
+      echo "Activity did not come back after $label" >&2
+      save_failure "$label-reopen"
+      exit 1
+    fi
+    if ! wait_keyboard_visible "$label-reopen"; then
+      echo "Keyboard did not come back after $label" >&2
+      save_failure "$label-reopen"
+      exit 1
+    fi
+    after=$(read_text_box)
+    if [ "${after: -1}" = " " ]; then
+      echo "Bottom swipe $label typed a space: before=[$before] after=[$after]" >&2
+      save_failure "$label"
+      exit 1
+    fi
+    echo "$label: no space typed (before=[$before] after=[$after])"
+    return 0
+  done
+}
+
+check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200 0
+check_swipe_types_nothing "16-app-switch-swipe" 720 3100 720 1700 1500 1
 
 # Three-button navigation: the system buttons stay below the keyboard and the gap inside the
 # keyboard view still types the key above it.
