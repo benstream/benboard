@@ -4,11 +4,11 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
-## Unreleased
+## 1.1.1
 
 ### Added
 
-- Import SwiftKey phrases made only of its built-in starter words, such as "of the" and "in the", when `dynamic.lm` has a count for them. The starter words themselves are still left out of the word list. Importing the same file again adds only the new phrases, and removing the import takes out everything it added.
+- Import SwiftKey phrases made only of its built-in starter words, such as "of the" and "in the", when `dynamic.lm` has a count for them. The starter words themselves are still left out of the word list. If you imported `dynamic.lm` in 1.1, importing it again adds only what's new. The limits count what that import already added, so if it was trimmed to fit, some new phrases may not fit on top of it. Remove the earlier import first, then import again, so the most used phrases get the space.
 
 ### Changed
 
