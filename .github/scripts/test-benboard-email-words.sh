@@ -506,20 +506,56 @@ for node in nodes[:1]:
 '
 }
 
-find_address_slot() {
+check_side_email() {
   local context="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
     text=$(suggestion_slot_text "$context" "$slot")
     echo "slot $slot after $context ($label): [$text]"
     if printf '%s' "$text" | grep -Fq "$target"; then
-      echo "found $target in slot $slot ($label): [$text]"
+      if [ "$slot" = "2" ]; then
+        fail "$label: address is in the middle slot"
+      fi
+      echo "found $target in side slot $slot ($label): [$text]"
       return 0
     fi
   done
-  fail "expected $target in a suggestion slot after $context ($label)"
+  fail "expected $target in a side suggestion slot after $context ($label)"
 }
 
-# 1. Password box: nothing typed there may be learned.
+assert_no_slot_ci() {
+  local context="$1" target="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    text=$(suggestion_slot_text "$context" "$slot")
+    echo "slot $slot after $context ($label): [$text]"
+    if printf '%s' "$text" | grep -qi "$target"; then
+      fail "unexpected $target in suggestion after $context ($label)"
+    fi
+  done
+}
+
+# 1. Baseline autocorrect for i and im, before any address is remembered.
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "im"
+press_space
+sleep 0.5
+BEFORE_IM=$(read_text_box)
+echo "before remembered address, im: [$BEFORE_IM]"
+clear_text_box
+type_word "hi"
+press_space
+type_word "i"
+press_space
+sleep 0.5
+BEFORE_I=$(read_text_box)
+echo "before remembered address, i: [$BEFORE_I]"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 2. Password box: nothing typed there may be learned.
 "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-password.log" 2>&1 || true
 sleep 2
 scroll_find "password next" || fail "password field not found"
@@ -536,16 +572,16 @@ screenshot "00-password-typed"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
 
-# 2. Normal text box: type the whole address mid-sentence.
+# 3. Type a whole address mid-sentence, then check what is suggested.
 open_text_box
 clear_text_box
 type_word "hi"
 press_space
-type_email_parts "examplename" "yahoo" "com"
+type_email_parts "examplename" "example" "com"
 press_space
 TYPED_ADDRESS=$(read_text_box)
 echo "normal typed address: [$TYPED_ADDRESS]"
-printf '%s' "$TYPED_ADDRESS" | grep -Fq "examplename@yahoo.com" || fail "normal address was not typed whole: [$TYPED_ADDRESS]"
+printf '%s' "$TYPED_ADDRESS" | grep -Fq "examplename@example.com" || fail "normal address was not typed whole: [$TYPED_ADDRESS]"
 screenshot "01-normal-typed-address"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
@@ -555,26 +591,56 @@ type_word "hi"
 press_space
 type_word "examplen"
 sleep 2
-screenshot "02-normal-suggest-after-address"
-find_address_slot "hi examplen" "examplename@yahoo.com" "normal"
+screenshot "02-normal-suggest-side-slot"
+check_side_email "hi examplen" "examplename@example.com" "normal"
+# Pressing space must keep the typed letters, not insert the address.
+clear_text_box
+type_word "hi"
+press_space
+type_word "examplen"
+screenshot "02a-normal-before-space"
+press_space
+sleep 0.5
+AFTER_SPACE=$(read_text_box)
+echo "after space with examplen: [$AFTER_SPACE]"
+printf '%s' "$AFTER_SPACE" | grep -Fq "examplen" || fail "typed word lost after space: [$AFTER_SPACE]"
+if printf '%s' "$AFTER_SPACE" | grep -Fq "examplename@example.com"; then
+  fail "pressing space inserted the email address: [$AFTER_SPACE]"
+fi
+screenshot "02b-normal-after-space-keeps-typed"
+# A full stop must also keep the typed letters.
+clear_text_box
+type_word "hi"
+press_space
+type_word "examplen"
+tap_period
+sleep 0.5
+AFTER_PERIOD=$(read_text_box)
+echo "after full stop with examplen: [$AFTER_PERIOD]"
+printf '%s' "$AFTER_PERIOD" | grep -Fq "examplen." || fail "typed word lost after full stop: [$AFTER_PERIOD]"
+if printf '%s' "$AFTER_PERIOD" | grep -Fq "examplename@example.com"; then
+  fail "pressing full stop inserted the email address: [$AFTER_PERIOD]"
+fi
+# The address only shows after at least 3 typed letters.
+assert_no_slot_any "hi ex" "examplename@example.com" "two-letters"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 3. Password address is not suggested.
+# 4. Password address is not suggested.
 open_text_box
 clear_text_box
 type_word "hi"
 press_space
 type_word "zqxsecret"
 sleep 2
-screenshot "02b-password-not-suggested"
+screenshot "02c-password-not-suggested"
 assert_no_slot_any "hi zqxsecret" "zqxsecret@example.com" "password-not-learned"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 4. Email address field on the dev text edit screen.
+# 5. Email address field on the dev text edit screen.
 "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
 sleep 2
 EMAIL_COORDS=$(python3 "$UI" wait "email address done" 20) || fail "email address field not found"
@@ -583,21 +649,23 @@ echo "email field coords: $EMAIL_COORDS"
 wait_keyboard || fail "keyboard not visible for email field"
 sleep 1
 clear_text_box
-type_email_parts "examplename" "yahoo" "com"
+type_email_parts "examplename" "example" "com"
 sleep 1
 EMAIL_TYPED=$(read_focused_text_box)
 echo "email typed address: [$EMAIL_TYPED]"
-printf '%s' "$EMAIL_TYPED" | grep -Fq "examplename@yahoo.com" || fail "email address not typed: [$EMAIL_TYPED]"
+printf '%s' "$EMAIL_TYPED" | grep -Fq "examplename@example.com" || fail "email address not typed: [$EMAIL_TYPED]"
 screenshot "03-email-typed-address"
 # Press the Done key so the email is remembered when input finishes.
 "$ADB" shell input tap 1332 3028
 sleep 2
 "$ADB" shell input tap $EMAIL_COORDS
-sleep 1
+wait_keyboard || fail "keyboard not visible for email field"
+sleep 0.5
 clear_text_box
 type_word "examplen"
 sleep 2
 screenshot "04-email-suggest-after-address"
+EMAIL_SLOT_FOUND=0
 for slot in 1 2 3; do
   "$ADB" shell input tap $EMAIL_COORDS
   wait_keyboard || fail "keyboard not visible for email field"
@@ -610,14 +678,100 @@ for slot in 1 2 3; do
   sleep 0.8
   TEXT=$(read_focused_text_box)
   echo "email slot $slot after examplen: [$TEXT]"
-  printf '%s' "$TEXT" | grep -Fq "examplename@yahoo.com" && EMAIL_SLOT_FOUND=1
+  printf '%s' "$TEXT" | grep -Fq "examplename@example.com" && EMAIL_SLOT_FOUND=1
 done
-[ "${EMAIL_SLOT_FOUND:-0}" = "1" ] || fail "whole email not offered in the email field"
+[ "$EMAIL_SLOT_FOUND" = "1" ] || fail "whole email not offered in the email field"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 5. Normal sentences still behave as before.
+# 6. A remembered address must not change autocorrect of i and im.
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_email_parts "itest" "example" "com"
+press_space
+printf '%s' "$(read_text_box)" | grep -Fq "itest@example.com" || fail "itest address was not typed"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "im"
+press_space
+sleep 0.5
+AFTER_IM=$(read_text_box)
+echo "after remembered address, im: [$AFTER_IM]"
+[ "$AFTER_IM" = "$BEFORE_IM" ] || fail "autocorrect of im changed: before [$BEFORE_IM], after [$AFTER_IM]"
+clear_text_box
+type_word "hi"
+press_space
+type_word "i"
+press_space
+sleep 0.5
+AFTER_I=$(read_text_box)
+echo "after remembered address, i: [$AFTER_I]"
+[ "$AFTER_I" = "$BEFORE_I" ] || fail "autocorrect of i changed: before [$BEFORE_I], after [$AFTER_I]"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 7. first.last@example.com must never be learned as last@example.com.
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "first"
+tap_period
+type_word "last"
+tap_at
+type_word "example"
+tap_period
+type_word "com"
+press_space
+FIRST_LAST_TEXT=$(read_text_box)
+echo "typed first.last text: [$FIRST_LAST_TEXT]"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "last"
+sleep 2
+assert_no_slot_ci "hi last" "last@example.com" "first-last-partial"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 8. An address followed by a full stop and a space is learned without the dot.
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_email_parts "dotname" "example" "com"
+tap_period
+press_space
+DOT_TEXT=$(read_text_box)
+echo "address with full stop: [$DOT_TEXT]"
+printf '%s' "$DOT_TEXT" | grep -Fq "dotname@example.com." || fail "address with full stop not typed: [$DOT_TEXT]"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "dotnam"
+sleep 2
+screenshot "04b-address-with-full-stop-suggests"
+check_side_email "hi dotnam" "dotname@example.com" "address-with-full-stop"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 9. Normal sentences still behave as before.
 open_text_box
 clear_text_box
 type_word "home"
@@ -648,7 +802,7 @@ clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 6. Import whole email addresses from vocabulary.txt and dynamic.lm.
+# 10. Import whole email addresses from vocabulary.txt and dynamic.lm.
 python3 - "$FILES" <<'PY'
 import os
 import struct
@@ -719,7 +873,6 @@ python3 "$UI" has_text "Added 3 words." 30 || fail "added word count not shown"
 screenshot "07-import-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
-
 open_personal_dictionary
 python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown"
 python3 "$UI" has "3 words" 5 || fail "personal dictionary word count not shown"

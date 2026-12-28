@@ -7,6 +7,29 @@ fun isWholeEmailAddress(text: String): Boolean {
     return isEmailLocalPart(text.substring(0, at)) && isEmailDomain(text.substring(at + 1))
 }
 
+fun emailWordToLearn(chosenWord: String, textBeforeCursor: CharSequence?): String? {
+    if (chosenWord.indexOf('@') < 0) return null
+    var text = textBeforeCursor?.toString() ?: chosenWord
+    if (!text.endsWith(chosenWord)) text = chosenWord
+    var tokenStart = text.length - chosenWord.length
+    while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) {
+        tokenStart--
+    }
+    var token = text.substring(tokenStart)
+    if (token.endsWith('.')) {
+        val withoutFinalDot = token.dropLast(1)
+        if (isWholeEmailAddress(withoutFinalDot)) token = withoutFinalDot
+    }
+    if (!isWholeEmailAddress(token)) {
+        val withoutFinalDot = if (chosenWord.endsWith('.')) chosenWord.dropLast(1) else chosenWord
+        if (!isWholeEmailAddress(withoutFinalDot)) return null
+        token = withoutFinalDot
+        tokenStart = text.length - chosenWord.length
+    }
+    if (tokenStart >= 2 && text[tokenStart - 1] == ' ' && text[tokenStart - 2] == '.') return null
+    return token
+}
+
 fun isEmailAddressInProgress(text: String): Boolean {
     if (text.isEmpty()) return false
     val at = text.indexOf('@')

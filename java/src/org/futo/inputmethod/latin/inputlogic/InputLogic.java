@@ -2058,9 +2058,12 @@ public final class InputLogic {
         }
 
         if (TextUtils.isEmpty(suggestion)) return;
+        String learningWord = suggestion;
         if (suggestion.indexOf('@') != -1) {
-            if (!EmailAddressKt.isWholeEmailAddress(suggestion)) return;
-            mDictionaryFacilitator.onEmailTyped(suggestion);
+            final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(96, 0);
+            learningWord = EmailAddressKt.emailWordToLearn(suggestion, textBeforeCursor);
+            if (learningWord == null) return;
+            mDictionaryFacilitator.onEmailTyped(learningWord);
         }
         final boolean wasAutoCapitalized =
                 mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
@@ -2069,7 +2072,7 @@ public final class InputLogic {
 
         StatsUtils.onWordLearned(mImeHelper.getContext(), suggestion);
 
-        mIme.addToHistory(suggestion, wasAutoCapitalized,
+        mIme.addToHistory(learningWord, wasAutoCapitalized,
                 ngramContext, timeStampInSeconds, settingsValues.mBlockPotentiallyOffensive,
                 importance);
     }

@@ -12,7 +12,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 ### Fixed
 
-- Typing a whole email address now learns and suggests the whole address instead of the part before the dot. A cut-off address such as "examplename@yahoo" is no longer listed as a suggestion.
+- Typing a whole email address now learns and suggests the whole address instead of the part before the dot. The suggestion appears in a side slot after at least three letters, only taps insert it, and a cut-off address such as "examplename@example" is no longer learned or suggested.
 
 ## 1.1.1
 

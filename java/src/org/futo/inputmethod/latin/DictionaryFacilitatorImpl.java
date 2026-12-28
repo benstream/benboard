@@ -872,14 +872,11 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         emailDictionarySuggestions.add(suggestion);
                     } else {
                         final String typedWord = composedData.mTypedWord;
-                        if (typedWord == null || typedWord.isEmpty()
+                        if (typedWord == null || typedWord.length() < 3
+                                || typedWord.indexOf('@') >= 0
                                 || suggestion.mWord.length() <= typedWord.length()
                                 || !suggestion.mWord.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
-                        emailDictionarySuggestions.add(new SuggestedWordInfo(
-                                suggestion.mWord, suggestion.mPrevWordsContext,
-                                SuggestedWordInfo.MAX_SCORE - 1, suggestion.mKindAndFlags,
-                                suggestion.mSourceDict, suggestion.mIndexOfTouchPointOfSecondWord,
-                                suggestion.mAutoCommitFirstWordConfidence));
+                        emailDictionarySuggestions.add(suggestion);
                     }
                 }
             }
