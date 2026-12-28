@@ -28,8 +28,8 @@ class EmailAddressTest {
 
     @Test
     fun doesNotLearnAddressFragments() {
-        assertNull(emailWordToLearn("name@example.com", "name@"))
         assertNull(emailWordToLearn("name@example.", "name@example."))
+        assertNull(emailWordToLearn("name@example", "Hi name@example"))
         assertEquals(
             "examplename@example.com",
             emailWordToLearn("examplename@example.com", "Hi examplename@example.com")
