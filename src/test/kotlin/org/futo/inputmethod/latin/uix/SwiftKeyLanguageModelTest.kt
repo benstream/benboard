@@ -132,6 +132,38 @@ class SwiftKeyLanguageModelTest {
     }
 
     @Test
+    fun wordPlanAddsUpAcrossVocabularyAndModel() {
+        val model = parse(starterModel()).model!!
+        val phrasePlan = planSwiftKeyPhraseImport(model, emptyMap())
+        val vocabularyWords = listOf("zqxalpha", "zqxdelta", "zqxvocab")
+        val vocabularyPlan = planSwiftKeyImport(
+            vocabularyWords + phrasePlan.learnedWords,
+            emptyList(),
+            "en_US"
+        )
+        assertEquals(2, vocabularyPlan.inBothFiles)
+        assertEquals(0, vocabularyPlan.alreadyPresent)
+        assertEquals(6, vocabularyPlan.toAdd.size)
+        assertEquals(
+            vocabularyWords.size + phrasePlan.learnedWordsFound,
+            vocabularyPlan.toAdd.size + vocabularyPlan.alreadyPresent + vocabularyPlan.inBothFiles
+        )
+
+        val existing = listOf(
+            PersonalWord(word = "zqxbeta", frequency = 250, locale = "en_US", appId = 0, shortcut = null),
+            PersonalWord(word = "zqxvocab", frequency = 250, locale = "en_US", appId = 0, shortcut = null)
+        )
+        val dictionaryPlan = planSwiftKeyImport(vocabularyWords + phrasePlan.learnedWords, existing, "en_US")
+        assertEquals(2, dictionaryPlan.inBothFiles)
+        assertEquals(2, dictionaryPlan.alreadyPresent)
+        assertEquals(4, dictionaryPlan.toAdd.size)
+        assertEquals(
+            vocabularyWords.size + phrasePlan.learnedWordsFound,
+            dictionaryPlan.toAdd.size + dictionaryPlan.alreadyPresent + dictionaryPlan.inBothFiles
+        )
+    }
+
+    @Test
     fun planLeavesOutStarterWordsAndKeepsLearnedPhrases() {
         val model = parse(starterModel()).model!!
         val plan = planSwiftKeyPhraseImport(model, emptyMap())

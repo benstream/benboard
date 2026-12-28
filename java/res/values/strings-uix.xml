@@ -810,6 +810,10 @@ Default is %1$s</string>
         <item quantity="one">Skipped %1$d file: %2$s is not a SwiftKey file.</item>
         <item quantity="other">Skipped %1$d files: %2$s are not SwiftKey files.</item>
     </plurals>
+    <plurals name="swiftkey_import_words_both_files">
+        <item quantity="one">%1$d word is in both files.</item>
+        <item quantity="other">%1$d words are in both files.</item>
+    </plurals>
     <plurals name="swiftkey_import_words_already">
         <item quantity="one">%1$d word is already in your dictionary.</item>
         <item quantity="other">%1$d words are already in your dictionary.</item>

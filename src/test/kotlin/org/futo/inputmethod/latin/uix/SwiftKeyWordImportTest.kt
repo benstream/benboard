@@ -301,7 +301,50 @@ class SwiftKeyWordImportTest {
     fun planDeduplicatesWithinInput() {
         val plan = planSwiftKeyImport(listOf("alpha", "alpha"), emptyList(), "en_US")
         assertEquals(listOf("alpha"), plan.toAdd)
-        assertEquals(1, plan.alreadyPresent)
+        assertEquals(0, plan.alreadyPresent)
+        assertEquals(1, plan.inBothFiles)
+    }
+
+    @Test
+    fun planCountsWordsInBothFilesSeparatelyWithEmptyDictionary() {
+        val vocabularyWords = listOf("alpha", "beta", "gamma")
+        val learnedWords = listOf("beta", "delta", "epsilon")
+        val plan = planSwiftKeyImport(vocabularyWords + learnedWords, emptyList(), "en_US")
+        assertEquals(listOf("alpha", "beta", "gamma", "delta", "epsilon"), plan.toAdd)
+        assertEquals(0, plan.alreadyPresent)
+        assertEquals(1, plan.inBothFiles)
+        assertEquals(
+            vocabularyWords.size + learnedWords.size,
+            plan.toAdd.size + plan.alreadyPresent + plan.inBothFiles
+        )
+    }
+
+    @Test
+    fun planCountsWordsInBothFilesSeparatelyFromDictionary() {
+        val vocabularyWords = listOf("alpha", "beta", "gamma")
+        val learnedWords = listOf("beta", "delta", "epsilon")
+        val existing = listOf(pw("alpha"), pw("beta"), pw("delta"), pw("zeta"))
+        val plan = planSwiftKeyImport(vocabularyWords + learnedWords, existing, "en_US")
+        assertEquals(listOf("gamma", "epsilon"), plan.toAdd)
+        assertEquals(3, plan.alreadyPresent)
+        assertEquals(1, plan.inBothFiles)
+        assertEquals(
+            vocabularyWords.size + learnedWords.size,
+            plan.toAdd.size + plan.alreadyPresent + plan.inBothFiles
+        )
+    }
+
+    @Test
+    fun planWithOneFileReportsNoWordsInBothFiles() {
+        val vocabularyPlan = planSwiftKeyImport(listOf("alpha", "beta"), emptyList(), "en_US")
+        assertEquals(listOf("alpha", "beta"), vocabularyPlan.toAdd)
+        assertEquals(0, vocabularyPlan.alreadyPresent)
+        assertEquals(0, vocabularyPlan.inBothFiles)
+
+        val modelPlan = planSwiftKeyImport(listOf("beta", "gamma"), emptyList(), "en_US")
+        assertEquals(listOf("beta", "gamma"), modelPlan.toAdd)
+        assertEquals(0, modelPlan.alreadyPresent)
+        assertEquals(0, modelPlan.inBothFiles)
     }
 
     @Test

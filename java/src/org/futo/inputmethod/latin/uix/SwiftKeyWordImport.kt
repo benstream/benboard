@@ -106,7 +106,8 @@ fun SwiftKeyWordListParseResult.skipReasonText(): String = joinReasons(skipReaso
 
 data class SwiftKeyImportPlan(
     val toAdd: List<String>,
-    val alreadyPresent: Int
+    val alreadyPresent: Int,
+    val inBothFiles: Int
 )
 
 enum class SwiftKeyWordListSniff {
@@ -173,18 +174,23 @@ fun planSwiftKeyImport(
         existingLocalesByWord.getOrPut(key) { ArrayList() }.add(word.locale)
     }
     val toAdd = ArrayList<String>()
+    val seen = HashSet<String>()
     var alreadyPresent = 0
+    var inBothFiles = 0
     for (word in parsedWords) {
         val key = normalizeWordForCompare(word)
+        if (!seen.add(key)) {
+            inBothFiles++
+            continue
+        }
         val locales = existingLocalesByWord[key]
         if (locales != null && locales.any { localesOverlap(it, targetLocale) }) {
             alreadyPresent++
         } else {
             toAdd.add(word)
-            existingLocalesByWord.getOrPut(key) { ArrayList() }.add(targetLocale)
         }
     }
-    return SwiftKeyImportPlan(toAdd, alreadyPresent)
+    return SwiftKeyImportPlan(toAdd, alreadyPresent, inBothFiles)
 }
 
 object SwiftKeyWordListParser {
