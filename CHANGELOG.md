@@ -8,7 +8,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 ### Fixed
 
-- The import screen no longer says words found in both `vocabulary.txt` and `dynamic.lm` are already in your dictionary. They now have their own count, such as "4921 words are in both files.", on the confirm screen and after importing. What gets imported has not changed.
+- The import screen no longer says words found in both `vocabulary.txt` and `dynamic.lm` are already in your dictionary. They now have their own count, such as "40 words are in both files.", on the confirm screen and after importing. What gets imported has not changed.
 
 ## 1.1.1
 
