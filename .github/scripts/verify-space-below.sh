@@ -653,6 +653,18 @@ wait_system_took_swipe() {
   return 1
 }
 
+wait_activity_resumed() {
+  local label="$1"
+  for i in $(seq 1 20); do
+    if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq "(mResumedActivity|topResumedActivity|ResumedActivity).*${ACTIVITY}"; then
+      echo "Activity resumed for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 check_swipe_types_nothing() {
   local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6"
   clear_text_box
@@ -682,7 +694,23 @@ check_swipe_types_nothing() {
     save_failure "$label"
     exit 1
   fi
+  # The recents overview can sit over the app after a swipe up and hold; go home to
+  # close it before starting the activity again.
+  if ! "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+    for i in 1 2 3; do
+      "$ADB" shell input keyevent KEYCODE_HOME
+      sleep 1
+      if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+        break
+      fi
+    done
+  fi
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
+  if ! wait_activity_resumed "$label-reopen"; then
+    echo "Activity did not come back after $label" >&2
+    save_failure "$label-reopen"
+    exit 1
+  fi
   if ! wait_keyboard_visible "$label-reopen"; then
     echo "Keyboard did not come back after $label" >&2
     save_failure "$label-reopen"
