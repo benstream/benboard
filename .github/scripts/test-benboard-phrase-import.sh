@@ -506,14 +506,18 @@ starters = ["starter%02d" % i for i in range(1, 75)]
 terms = [""] + starters + [
     "zqxalpha", "zqxbeta", "zqxgamma", "zqxdelta",
     "zqxepsilon", "zqxzeta", "zqxeta", "zqxwordone",
+    "zqxbad!", "12345", "zqx😀",
 ]
 tree = [
-    ("zqxalpha", 40, [("zqxbeta", 30, [("zqxgamma", 20, [("zqxdelta", 10, [])])])]),
+    ("zqxalpha", 40, [("zqxbeta", 30, [("zqxgamma", 20, [("zqxdelta", 10, [("zqxepsilon", 5, [])])])])]),
     ("zqxepsilon", 25, [("zqxzeta", 20, [("zqxeta", 15, [])])]),
     ("zqxgamma", 18, [("zqxdelta", 25, [])]),
-    ("zqxwordone", 12, []),
+    ("zqxwordone", 12, [("zqxalpha", 0, [])]),
     ("starter01", 15, [("zqxalpha", 15, [])]),
     ("starter02", 7, [("starter03", 7, [])]),
+    ("zqxbad!", 5, [("zqxalpha", 5, [])]),
+    ("12345", 5, [("zqxalpha", 5, [])]),
+    ("zqx😀", 5, [("zqxalpha", 5, [])]),
 ]
 write_model("dynamic.lm", terms, tree)
 
@@ -572,6 +576,33 @@ for i in range(1, 5001):
     large_tree.append((large_words[i - 1], 1, children))
 write_model("large.lm", [""] + starters + large_words, large_tree)
 
+# upgrade.lm: a model whose 1.1 import recorded a starter-only bigram as a
+# context entry, plus a new starter-only phrase and a learned bigram.
+upgrade_terms = [""] + starters + ["zqxupone", "zqxuptwo", "zqxupthree"]
+upgrade_tree = [
+    ("starter01", 20, [("starter02", 20, [("zqxupone", 12, [])])]),
+    ("starter03", 8, [("starter04", 8, [])]),
+    ("zqxupone", 20, [("zqxuptwo", 20, [])]),
+]
+write_model("upgrade.lm", upgrade_terms, upgrade_tree)
+
+import json
+upgrade_record = {
+    "version": 1,
+    "locale": "en_US",
+    "entries": [
+        {"words": ["zqxupone"], "count": 20},
+        {"words": ["zqxuptwo"], "count": 20},
+        {"words": ["starter01"], "count": 20},
+        {"words": ["starter02"], "count": 1},
+        {"words": ["zqxupone", "zqxuptwo"], "count": 20},
+        {"words": ["starter01", "starter02", "zqxupone"], "count": 12},
+        {"words": ["starter01", "starter02"], "count": 12, "context": True},
+    ],
+}
+with open(os.path.join(out, "upgrade-record.json"), "w", encoding="utf-8") as f:
+    json.dump(upgrade_record, f)
+
 with open(os.path.join(out, "damaged.lm"), "wb") as f:
     f.write(b"flue" + bytes(range(64)))
 
@@ -627,16 +658,18 @@ sleep 1
 VOCAB_URI=$(file_uri "vocabulary.txt")
 MODEL_URI=$(file_uri "dynamic.lm")
 open_import_activity "$VOCAB_URI" "$MODEL_URI"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt word count not shown"
-python3 "$UI" has_text "Found 8 words in dynamic.lm." 5 || fail "dynamic.lm word count not shown"
-python3 "$UI" has_text "Found 7 phrases in dynamic.lm." 5 || fail "dynamic.lm phrase count not shown"
+python3 "$UI" has_text "Found 3 lines in this file." 20 || fail "vocabulary.txt line count not shown"
+python3 "$UI" has_text "3 usable words." 5 || fail "vocabulary.txt usable word count not shown"
+python3 "$UI" has_text "Found 85 words in dynamic.lm." 5 || fail "dynamic.lm word count not shown"
+python3 "$UI" has_text "Found 13 phrases in dynamic.lm." 5 || fail "dynamic.lm phrase count not shown"
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
-python3 "$UI" has_text "Skipped 1 phrase that benboard cannot use." 5 || fail "skipped phrase count not shown"
+python3 "$UI" has_text "Skipped 3 words (punctuation, numbers or emoji)." 5 || fail "skipped word count not shown"
+python3 "$UI" has_text "Skipped 5 phrases (punctuation, numbers, emoji, more than 4 words or no count)." 5 || fail "skipped phrase count not shown"
 python3 "$UI" has_text "1 word is already in your dictionary." 5 || fail "duplicate word count not shown"
 screenshot "03-import-confirm"
-tap_text "Add 10 words and 7 phrases" 10 || fail "confirm button not found"
+tap_text "Add 10 words and 8 phrases" 10 || fail "confirm button not found"
 python3 "$UI" has_text "Added 10 words." 30 || fail "added word count not shown"
-python3 "$UI" has_text "Added 7 phrases." 5 || fail "added phrase count not shown"
+python3 "$UI" has_text "Added 8 phrases." 5 || fail "added phrase count not shown"
 screenshot "04-import-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
@@ -663,6 +696,12 @@ press_space
 sleep 2
 screenshot "07-after-import-zqxgamma"
 assert_slot_contains "zqxgamma" 2 "zqxdelta" "after-import"
+clear_text_box
+type_word "starter02"
+press_space
+sleep 2
+screenshot "07b-after-import-starter02"
+assert_slot_contains "starter02" 2 "starter03" "after-import-starter-only"
 clear_text_box
 
 # 4. Typing the phrase strengthens it and keeps it predicted. Learning only runs
@@ -721,7 +760,7 @@ echo "backup contains the SwiftKey import record and learned history"
 # 6. Remove imported words and phrases.
 open_personal_dictionary
 python3 "$UI" has_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not found"
-python3 "$UI" has_text "10 words, 7 phrases" 5 || fail "remove menu counts not shown"
+python3 "$UI" has_text "10 words, 8 phrases" 5 || fail "remove menu counts not shown"
 screenshot "10-remove-menu"
 tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
 tap_exact "Remove" 10 || fail "Remove confirm button not found"
@@ -746,6 +785,12 @@ sleep 2
 screenshot "13-after-undo-zqxgamma"
 assert_any_slot_contains "zqxgamma" "zqxdelta" "after-undo-typed"
 clear_text_box
+type_word "starter02"
+press_space
+sleep 2
+screenshot "13b-after-undo-starter02"
+assert_no_slot_any "starter02" "starter03" "after-undo-starter-only"
+clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
@@ -758,7 +803,7 @@ tap_exact "Import" 20 || fail "Import confirm button not found for the backup"
 sleep 10
 screenshot "14-restored"
 open_personal_dictionary
-python3 "$UI" has_text "10 words, 7 phrases" 10 || fail "import record not restored from backup"
+python3 "$UI" has_text "10 words, 8 phrases" 10 || fail "import record not restored from backup"
 screenshot "15-restored-remove-menu"
 open_text_box
 clear_text_box
@@ -768,19 +813,27 @@ sleep 2
 screenshot "16-restored-zqxalpha"
 assert_slot_contains "zqxalpha" 2 "zqxbeta" "after-restore"
 clear_text_box
+type_word "starter02"
+press_space
+sleep 2
+screenshot "16b-restored-starter02"
+assert_slot_contains "starter02" 2 "starter03" "after-restore-starter-only"
+clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
 # 9. Either file alone works and says what the other would add.
 open_personal_dictionary
 open_import_activity "$(file_uri "vocabulary.txt")"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt alone did not open the import"
+python3 "$UI" has_text "Found 3 lines in this file." 20 || fail "vocabulary.txt alone did not open the import"
+python3 "$UI" has_text "3 usable words." 5 || fail "vocabulary.txt alone usable word count not shown"
 python3 "$UI" has_text "dynamic.lm from the same OneDrive folder would also add the phrases SwiftKey learned, for next-word predictions." 5 || fail "missing dynamic.lm hint"
 screenshot "17-hint-model"
 tap_text "Cancel" 10 || fail "Cancel button not found"
 sleep 1
 open_import_activity "$(file_uri "dynamic.lm")"
-python3 "$UI" has_text "Found 8 words in dynamic.lm." 20 || fail "dynamic.lm alone did not open the import"
+python3 "$UI" has_text "Found 85 words in dynamic.lm." 20 || fail "dynamic.lm alone did not open the import"
+python3 "$UI" has_text "Found 13 phrases in dynamic.lm." 5 || fail "dynamic.lm alone phrase count not shown"
 python3 "$UI" has_text "vocabulary.txt from the same OneDrive folder would also add the words SwiftKey learned." 5 || fail "missing vocabulary.txt hint"
 screenshot "18-hint-vocabulary"
 tap_text "Cancel" 10 || fail "Cancel button not found"
@@ -801,24 +854,24 @@ sleep 1
 # 11. Undo keeps a typed phrase that sits below an imported phrase.
 open_personal_dictionary
 open_import_activity "$(file_uri "undo.lm")"
-python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
-python3 "$UI" has_text "Found 2 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
-tap_text "Add 5 words and 2 phrases" 10 || fail "undo.lm confirm button not found"
+python3 "$UI" has_text "Found 79 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
+python3 "$UI" has_text "Found 3 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
+tap_text "Add 5 words and 3 phrases" 10 || fail "undo.lm confirm button not found"
 python3 "$UI" has_text "Added 5 words." 30 || fail "undo.lm words not added"
-python3 "$UI" has_text "Added 2 phrases." 5 || fail "undo.lm phrases not added"
+python3 "$UI" has_text "Added 3 phrases." 5 || fail "undo.lm phrases not added"
 tap_text "Undo import" 10 || fail "undo import button not found"
 python3 "$UI" has_text "Remove imported words and phrases?" 10 || fail "undo confirm dialog not shown"
 tap_low "Undo import" 10 || fail "undo confirm button not found"
 python3 "$UI" has_text "Removed 15 imported words." 20 || fail "undo removed word count not shown"
-python3 "$UI" has_text "Removed 9 imported phrases." 5 || fail "undo removed phrase count does not match the menu"
+python3 "$UI" has_text "Removed 11 imported phrases." 5 || fail "undo removed phrase count does not match the menu"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 open_import_activity "$(file_uri "undo.lm")"
-python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
-python3 "$UI" has_text "Found 2 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
-tap_text "Add 5 words and 2 phrases" 10 || fail "undo.lm confirm button not found"
+python3 "$UI" has_text "Found 79 words in dynamic.lm." 20 || fail "undo.lm word count not shown"
+python3 "$UI" has_text "Found 3 phrases in dynamic.lm." 5 || fail "undo.lm phrase count not shown"
+tap_text "Add 5 words and 3 phrases" 10 || fail "undo.lm confirm button not found"
 python3 "$UI" has_text "Added 5 words." 30 || fail "undo.lm words not added"
-python3 "$UI" has_text "Added 2 phrases." 5 || fail "undo.lm phrases not added"
+python3 "$UI" has_text "Added 3 phrases." 5 || fail "undo.lm phrases not added"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 set_autocorrection true
@@ -862,7 +915,7 @@ clear_text_box
 sleep 1
 open_personal_dictionary
 python3 "$UI" has_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not found"
-python3 "$UI" has_text "5 words, 2 phrases" 5 || fail "undo.lm remove menu counts not shown"
+python3 "$UI" has_text "5 words, 3 phrases" 5 || fail "undo.lm remove menu counts not shown"
 tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
 tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 2
@@ -910,7 +963,7 @@ clear_text_box
 sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "full.lm")"
-python3 "$UI" has_text "Found 6500 words in dynamic.lm." 30 || fail "full.lm word count not shown"
+python3 "$UI" has_text "Found 6574 words in dynamic.lm." 30 || fail "full.lm word count not shown"
 python3 "$UI" has_text "Found 12497 phrases in dynamic.lm." 5 || fail "full.lm phrase count not shown"
 python3 "$UI" has_text "Left out 500 phrases to fit benboard's dictionary." 5 || fail "full.lm left-out count not shown"
 screenshot "25-full-import-confirm"
@@ -964,7 +1017,7 @@ sleep 1
 # 13. A large import and a cleanup keep a typed phrase whose parent is a placeholder.
 open_personal_dictionary
 open_import_activity "$(file_uri "typed.lm")"
-python3 "$UI" has_text "Found 5 words in dynamic.lm." 20 || fail "typed.lm word count not shown"
+python3 "$UI" has_text "Found 79 words in dynamic.lm." 20 || fail "typed.lm word count not shown"
 tap_text "Add 5 words" 10 || fail "typed.lm confirm button not found"
 python3 "$UI" has_text "Added 5 words." 30 || fail "typed.lm words not added"
 tap_exact "Done" 10 || fail "Done button not found"
@@ -1010,7 +1063,7 @@ clear_text_box
 sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "large.lm")"
-python3 "$UI" has_text "Found 5000 words in dynamic.lm." 30 || fail "large.lm word count not shown"
+python3 "$UI" has_text "Found 5074 words in dynamic.lm." 30 || fail "large.lm word count not shown"
 python3 "$UI" has_text "Found 49960 phrases in dynamic.lm." 5 || fail "large.lm phrase count not shown"
 python3 "$UI" has_text "Left out 28533 phrases to fit benboard's dictionary." 5 || fail "large.lm left-out count not shown"
 screenshot "32-large-import-confirm"
@@ -1051,5 +1104,108 @@ screenshot "34-typed-trigram-after-cleanup"
 assert_slot_contains "zqxa zqxb" 2 "zqxc" "typed-trigram-after-cleanup"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 14. A second import on top of a record made by 1.1 adds only the new phrases.
+open_personal_dictionary
+python3 "$UI" has_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not found after large import"
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu item not clickable"
+tap_exact "Remove" 10 || fail "Remove confirm button not found"
+sleep 3
+"$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES/SwiftKeyImport" >/dev/null 2>&1 || fail "could not create SwiftKeyImport folder"
+"$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/SwiftKeyImport/en_us.json'" < "$FILES/upgrade-record.json" > "$OUT/push-upgrade-record.log" 2>&1 || fail "could not push upgrade record"
+"$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/upgrade.lm'" < "$FILES/upgrade.lm" > "$OUT/push-upgrade-lm.log" 2>&1 || fail "could not push upgrade.lm"
+sleep 1
+open_personal_dictionary
+open_import_activity "$(file_uri "upgrade.lm")"
+python3 "$UI" has_text "Found 77 words in dynamic.lm." 20 || fail "upgrade.lm word count not shown"
+python3 "$UI" has_text "Found 4 phrases in dynamic.lm." 5 || fail "upgrade.lm phrase count not shown"
+python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "upgrade.lm starter count not shown"
+python3 "$UI" has_text "2 phrases are already imported." 5 || fail "upgrade.lm already-imported count not shown"
+screenshot "35-upgrade-confirm"
+tap_text "Add 3 words and 2 phrases" 10 || fail "upgrade.lm confirm button not found"
+python3 "$UI" has_text "Added 3 words." 30 || fail "upgrade.lm words not added"
+python3 "$UI" has_text "Added 2 phrases." 5 || fail "upgrade.lm phrases not added"
+screenshot "36-upgrade-done"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+"$ADB" shell "run-as $PACKAGE cat $APP_FILES/SwiftKeyImport/en_us.json" > "$OUT/upgrade-record-after.json" 2>/dev/null || fail "could not read upgrade record"
+python3 - "$OUT/upgrade-record-after.json" <<'PY'
+import json, sys
+record = json.load(open(sys.argv[1], encoding="utf-8"))
+entries = {tuple(e["words"]): (e["count"], bool(e.get("context", False))) for e in record["entries"]}
+expected = {
+    ("starter01", "starter02"): (20, False),
+    ("starter03", "starter04"): (8, False),
+    ("zqxupone", "zqxuptwo"): (20, False),
+    ("starter01", "starter02", "zqxupone"): (12, False),
+    ("starter01",): (20, False),
+    ("starter02",): (1, False),
+    ("starter03",): (8, False),
+    ("starter04",): (1, False),
+    ("zqxupone",): (20, False),
+    ("zqxuptwo",): (20, False),
+}
+for key, value in expected.items():
+    if entries.get(key) != value:
+        raise SystemExit(f"record entry {key} is {entries.get(key)}, expected {value}")
+if len(entries) != len(expected):
+    raise SystemExit(f"record has {len(entries)} entries, expected {len(expected)}: {sorted(entries)}")
+print("upgrade record has the 1.1 entries plus only the new phrases")
+PY
+open_personal_dictionary
+python3 "$UI" has_text "3 words, 4 phrases" 10 || fail "upgrade.lm remove menu counts not shown"
+screenshot "37-upgrade-remove-menu"
+open_text_box
+clear_text_box
+type_word "starter01"
+press_space
+sleep 2
+screenshot "38-upgrade-starter01"
+assert_slot_contains "starter01" 2 "starter02" "upgrade-starter01"
+clear_text_box
+type_word "starter03"
+press_space
+sleep 2
+screenshot "39-upgrade-starter03"
+assert_slot_contains "starter03" 2 "starter04" "upgrade-starter03"
+clear_text_box
+type_word "zqxupone"
+press_space
+sleep 2
+screenshot "40-upgrade-zqxupone"
+assert_slot_contains "zqxupone" 2 "zqxuptwo" "upgrade-zqxupone"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_personal_dictionary
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "upgrade remove menu item not clickable"
+tap_exact "Remove" 10 || fail "Remove confirm button not found"
+sleep 3
+open_text_box
+clear_text_box
+type_word "starter01"
+press_space
+sleep 2
+screenshot "41-upgrade-after-remove-starter01"
+assert_no_slot_any "starter01" "starter02" "upgrade-after-remove-starter01"
+clear_text_box
+type_word "starter03"
+press_space
+sleep 2
+screenshot "42-upgrade-after-remove-starter03"
+assert_no_slot_any "starter03" "starter04" "upgrade-after-remove-starter03"
+clear_text_box
+type_word "zqxupone"
+press_space
+sleep 2
+screenshot "43-upgrade-after-remove-zqxupone"
+assert_no_slot_any "zqxupone" "zqxuptwo" "upgrade-after-remove-zqxupone"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+RECORD_STATE=$("$ADB" shell "run-as $PACKAGE sh -c 'test -f $APP_FILES/SwiftKeyImport/en_us.json && echo exists || echo missing'" 2>/dev/null | tr -d '\r')
+[ "$RECORD_STATE" = "missing" ] || fail "upgrade record still exists after removal: $RECORD_STATE"
+echo "upgrade record removed"
 
 echo "phrase import tests passed"

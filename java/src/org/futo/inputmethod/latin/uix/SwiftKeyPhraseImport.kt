@@ -19,6 +19,28 @@ enum class SwiftKeyImportPhase {
     Phrases
 }
 
+enum class SwiftKeySkipReason(val label: String) {
+    Punctuation("punctuation"),
+    Numbers("numbers"),
+    Emoji("emoji"),
+    Spaces("spaces"),
+    TooLong("too long"),
+    TooManyWords("more than 4 words"),
+    NoCount("no count"),
+    Duplicate("duplicates"),
+    Empty("empty"),
+    Other("other symbols")
+}
+
+fun formatSkipReasons(reasons: Map<SwiftKeySkipReason, Int>): String {
+    val ordered = reasons.entries
+        .filter { it.value > 0 }
+        .sortedWith(compareByDescending<Map.Entry<SwiftKeySkipReason, Int>> { it.value }
+            .thenBy { it.key.ordinal })
+        .map { it.key.label }
+    return joinReasons(ordered)
+}
+
 data class SwiftKeyPhrase(val words: List<String>, val count: Int, val context: Boolean = false)
 
 data class SwiftKeyPhraseImportPlan(
@@ -26,13 +48,18 @@ data class SwiftKeyPhraseImportPlan(
     val wordCounts: Map<String, Int>,
     val phrases: List<SwiftKeyPhrase>,
     val learnedWordsFound: Int,
+    val wordsFound: Int,
     val phrasesFound: Int,
     val starterWordsLeftOut: Int,
     val skippedTerms: Int,
+    val skippedTermReasons: Map<SwiftKeySkipReason, Int>,
     val skippedPhrases: Int,
+    val skippedPhraseReasons: Map<SwiftKeySkipReason, Int>,
     val leftOutPhrases: Int,
     val alreadyImportedPhrases: Int,
-    val alreadyImportedWords: Int
+    val phrasesToAdd: Int,
+    val alreadyImportedWords: Int,
+    val contextKeysToClear: Set<List<String>> = emptySet()
 ) {
     val hasAnythingToAdd: Boolean
         get() = wordCounts.isNotEmpty() || phrases.isNotEmpty()
@@ -52,42 +79,119 @@ data class SwiftKeyUndoOutcome(
     val removedPhrases: Int
 )
 
+private fun isEmojiCodePoint(cp: Int): Boolean =
+    cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF || cp in 0x2B00..0x2BFF ||
+        cp in 0x2300..0x23FF || cp == 0xFE0F || cp == 0x200D || cp == 0x20E3
+
+private fun isAllowedWordCodePoint(cp: Int, index: Int, length: Int): Boolean {
+    val type = Character.getType(cp)
+    if (Character.isLetter(cp)) return true
+    if (type == Character.NON_SPACING_MARK.toInt() ||
+        type == Character.COMBINING_SPACING_MARK.toInt() ||
+        type == Character.ENCLOSING_MARK.toInt()) return true
+    if (Character.isDigit(cp)) return true
+    if (cp == '\''.code || cp == '’'.code || cp == '-'.code ||
+        cp == '&'.code || cp == '+'.code || cp == '#'.code) return true
+    if (cp == '.'.code && index > 0 && index + 1 < length) return true
+    return false
+}
+
+private fun classifyUnusableTerm(term: String): SwiftKeySkipReason {
+    if (term.isEmpty()) return SwiftKeySkipReason.Empty
+    if (term.any { it.isWhitespace() }) return SwiftKeySkipReason.Spaces
+    if (term.length > MAX_IMPORTED_WORD_LENGTH ||
+        normalizeWordForCompare(term).length > MAX_IMPORTED_WORD_LENGTH) {
+        return SwiftKeySkipReason.TooLong
+    }
+    var hasLetter = false
+    var hasDigit = false
+    var hasEmoji = false
+    var hasDisallowed = false
+    var hasDotAtEdge = false
+    var i = 0
+    while (i < term.length) {
+        val cp = term.codePointAt(i)
+        if (isEmojiCodePoint(cp)) {
+            hasEmoji = true
+        } else if (Character.isLetter(cp)) {
+            hasLetter = true
+        } else if (Character.isDigit(cp)) {
+            hasDigit = true
+        } else if (!isAllowedWordCodePoint(cp, i, term.length)) {
+            if (cp == '.'.code) hasDotAtEdge = true else hasDisallowed = true
+        }
+        i += Character.charCount(cp)
+    }
+    if (hasEmoji) return SwiftKeySkipReason.Emoji
+    if (hasDisallowed || hasDotAtEdge) return SwiftKeySkipReason.Punctuation
+    if (!hasLetter) {
+        return if (hasDigit) SwiftKeySkipReason.Numbers else SwiftKeySkipReason.Punctuation
+    }
+    return SwiftKeySkipReason.Other
+}
+
 fun planSwiftKeyPhraseImport(
     model: SwiftKeyLanguageModel,
     existingRecord: Map<List<String>, Int>,
+    existingContextKeys: Set<List<String>> = emptySet(),
     maxCount: Int = MAX_IMPORTED_COUNT
 ): SwiftKeyPhraseImportPlan {
     val terms = model.terms
     val termCount = terms.size
     val usable = BooleanArray(termCount)
     val normalized = arrayOfNulls<String>(termCount)
+    val termSkipReason = arrayOfNulls<SwiftKeySkipReason>(termCount)
     for (index in 0 until termCount) {
         val term = terms[index]
-        if (term.isEmpty() || term.any { it.isWhitespace() } || term.length > MAX_IMPORTED_WORD_LENGTH) {
+        if (term.isEmpty()) {
+            termSkipReason[index] = SwiftKeySkipReason.Empty
+            continue
+        }
+        if (term.any { it.isWhitespace() } || term.length > MAX_IMPORTED_WORD_LENGTH) {
+            termSkipReason[index] = classifyUnusableTerm(term)
             continue
         }
         val norm = normalizeWordForCompare(term)
         if (norm.length > MAX_IMPORTED_WORD_LENGTH || !isUsableWord(norm)) {
+            termSkipReason[index] = classifyUnusableTerm(term)
             continue
         }
         usable[index] = true
         normalized[index] = norm
     }
 
+    var wordsFound = 0
     var starterWordsLeftOut = 0
-    for (index in 0 until minOf(termCount, SWIFTKEY_STARTER_TERM_COUNT)) {
-        if (usable[index]) starterWordsLeftOut++
+    var skippedTerms = 0
+    val skippedTermReasons = LinkedHashMap<SwiftKeySkipReason, Int>()
+    fun skipTerm(reason: SwiftKeySkipReason) {
+        skippedTerms++
+        skippedTermReasons[reason] = (skippedTermReasons[reason] ?: 0) + 1
     }
 
     val learnedWords = LinkedHashSet<String>()
-    var skippedTerms = 0
-    for (index in SWIFTKEY_STARTER_TERM_COUNT until termCount) {
-        if (!usable[index]) {
-            if (terms[index].isNotEmpty()) skippedTerms++
+    for (index in 0 until termCount) {
+        val term = terms[index]
+        if (term.isEmpty()) continue
+        wordsFound++
+        if (index < SWIFTKEY_STARTER_TERM_COUNT) {
+            if (usable[index]) {
+                starterWordsLeftOut++
+            } else {
+                skipTerm(termSkipReason[index] ?: SwiftKeySkipReason.Other)
+            }
             continue
         }
-        learnedWords.add(normalized[index]!!)
+        if (!usable[index]) {
+            skipTerm(termSkipReason[index] ?: SwiftKeySkipReason.Other)
+            continue
+        }
+        val word = normalized[index]!!
+        if (!learnedWords.add(word)) {
+            skipTerm(SwiftKeySkipReason.Duplicate)
+        }
     }
+    val learnedWordsFound = learnedWords.size
 
     val rootCounts = HashMap<Int, Int>()
     for (node in model.nodes) {
@@ -109,35 +213,53 @@ fun planSwiftKeyPhraseImport(
     }
 
     val sequenceCounts = LinkedHashMap<List<String>, Int>()
+    var phrasesFound = 0
     var skippedPhrases = 0
+    val skippedPhraseReasons = LinkedHashMap<SwiftKeySkipReason, Int>()
+    fun skipPhrase(reason: SwiftKeySkipReason) {
+        skippedPhrases++
+        skippedPhraseReasons[reason] = (skippedPhraseReasons[reason] ?: 0) + 1
+    }
+
     for (node in model.nodes) {
         val chain = node.chain
         if (chain.size < 2) continue
+        phrasesFound++
         if (chain.size > 4) {
-            skippedPhrases++
+            skipPhrase(SwiftKeySkipReason.TooManyWords)
             continue
         }
-        var allUsable = true
-        var hasLearned = false
+        var reason: SwiftKeySkipReason? = null
         val words = ArrayList<String>(chain.size)
         for (index in chain) {
-            if (index < 0 || index >= termCount || !usable[index]) {
-                allUsable = false
+            if (index < 0 || index >= termCount) {
+                reason = SwiftKeySkipReason.Other
                 break
             }
-            if (index >= SWIFTKEY_STARTER_TERM_COUNT) hasLearned = true
+            if (!usable[index]) {
+                reason = termSkipReason[index] ?: SwiftKeySkipReason.Other
+                break
+            }
             words.add(normalized[index]!!)
         }
-        if (!allUsable || !hasLearned || node.count <= 0) {
-            skippedPhrases++
+        if (reason != null) {
+            skipPhrase(reason)
+            continue
+        }
+        if (node.count <= 0) {
+            skipPhrase(SwiftKeySkipReason.NoCount)
             continue
         }
         val key = words.toList()
-        val merged = (sequenceCounts[key] ?: 0) + node.count
-        sequenceCounts[key] = merged.coerceAtMost(maxCount)
+        val existing = sequenceCounts[key]
+        if (existing != null) {
+            skipPhrase(SwiftKeySkipReason.Duplicate)
+            sequenceCounts[key] = (existing + node.count).coerceAtMost(maxCount)
+        } else {
+            sequenceCounts[key] = node.count.coerceAtMost(maxCount)
+        }
     }
 
-    val phrasesFound = sequenceCounts.size
     val candidates = sequenceCounts.entries
         .sortedWith(compareByDescending<Map.Entry<List<String>, Int>> { it.value }
             .thenBy { it.key.joinToString(" ") })
@@ -223,6 +345,13 @@ fun planSwiftKeyPhraseImport(
             phrasesToAdd.add(SwiftKeyPhrase(phrase.words, phrase.count - recorded, phrase.context))
         }
     }
+    val phrasesToAddCount = phrasesToAdd.count { !it.context }
+    val contextKeysToClear = HashSet<List<String>>()
+    for (phrase in keptPhrases) {
+        if (!phrase.context && phrase.words in existingContextKeys) {
+            contextKeysToClear.add(phrase.words)
+        }
+    }
     val wordCountsToAdd = LinkedHashMap<String, Int>()
     var alreadyImportedWords = 0
     for ((word, count) in wordCounts) {
@@ -238,14 +367,19 @@ fun planSwiftKeyPhraseImport(
         learnedWords = learnedWords.toList(),
         wordCounts = wordCountsToAdd,
         phrases = phrasesToAdd,
-        learnedWordsFound = learnedWords.size,
+        learnedWordsFound = learnedWordsFound,
+        wordsFound = wordsFound,
         phrasesFound = phrasesFound,
         starterWordsLeftOut = starterWordsLeftOut,
         skippedTerms = skippedTerms,
+        skippedTermReasons = skippedTermReasons,
         skippedPhrases = skippedPhrases,
+        skippedPhraseReasons = skippedPhraseReasons,
         leftOutPhrases = leftOutPhrases,
         alreadyImportedPhrases = alreadyImportedPhrases,
-        alreadyImportedWords = alreadyImportedWords
+        phrasesToAdd = phrasesToAddCount,
+        alreadyImportedWords = alreadyImportedWords,
+        contextKeysToClear = contextKeysToClear
     )
 }
 
@@ -389,6 +523,7 @@ fun applySwiftKeyImport(
     var unigramsFailed = 0
     var phrasesAdded = 0
     var phrasesFailed = 0
+    val hasContextChanges = phrasePlan.contextKeysToClear.isNotEmpty()
     if (totalAdjustments > 0) {
         val locale = localeFromString(targetLocale)
         val dict = PersonalizationHelper.getUserHistoryDictionary(context, locale, null)
@@ -416,10 +551,12 @@ fun applySwiftKeyImport(
                 } else {
                     val phrase = phrasePlan.phrases[index + i - unigramAdjustments.size]
                     if (ok) {
+                        val wasRecorded = record.containsKey(words)
                         record[words] = (record[words] ?: 0) + adjustment.delta
                         if (phrase.context) {
-                            contextKeys.add(words)
+                            if (!wasRecorded || words in contextKeys) contextKeys.add(words)
                         } else {
+                            contextKeys.remove(words)
                             phrasesAdded++
                         }
                     } else if (!phrase.context) {
@@ -430,12 +567,18 @@ fun applySwiftKeyImport(
             index = end
             onProgress(SwiftKeyImportPhase.Phrases, index, totalAdjustments)
         }
+        contextKeys.removeAll(phrasePlan.contextKeysToClear)
         dict.asyncFlushBinaryDictionary()
         dict.waitAllTasksForTests()
         SwiftKeyPhraseImportStore.save(context, targetLocale, record, contextKeys)
         if (DictionaryFacilitatorImpl.swipeDecoderDictionary != null) {
             DictionaryFacilitatorImpl.onAnyBinaryDictionaryClosed()
         }
+    } else if (hasContextChanges) {
+        val record = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale).toMutableMap()
+        val contextKeys = SwiftKeyPhraseImportStore.loadContextKeys(context, targetLocale).toMutableSet()
+        contextKeys.removeAll(phrasePlan.contextKeysToClear)
+        SwiftKeyPhraseImportStore.save(context, targetLocale, record, contextKeys)
     }
     return SwiftKeyImportOutcome(
         wordsAdded = wordsAdded,

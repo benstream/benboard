@@ -774,9 +774,13 @@ Default is %1$s</string>
     <string name="swiftkey_import_hint_model">dynamic.lm from the same OneDrive folder would also add the phrases SwiftKey learned, for next-word predictions.</string>
     <string name="swiftkey_import_hint_vocabulary">vocabulary.txt from the same OneDrive folder would also add the words SwiftKey learned.</string>
     <string name="swiftkey_import_add_both">Add %1$s and %2$s</string>
-    <plurals name="swiftkey_import_words_found">
-        <item quantity="one">Found %1$d word in this file.</item>
-        <item quantity="other">Found %1$d words in this file.</item>
+    <plurals name="swiftkey_import_lines_found">
+        <item quantity="one">Found %1$d line in this file.</item>
+        <item quantity="other">Found %1$d lines in this file.</item>
+    </plurals>
+    <plurals name="swiftkey_import_words_usable">
+        <item quantity="one">%1$d usable word.</item>
+        <item quantity="other">%1$d usable words.</item>
     </plurals>
     <plurals name="swiftkey_import_model_words_found">
         <item quantity="one">Found %1$d word in dynamic.lm.</item>
@@ -791,12 +795,12 @@ Default is %1$s</string>
         <item quantity="other">Left out %1$d built-in starter words.</item>
     </plurals>
     <plurals name="swiftkey_import_terms_skipped">
-        <item quantity="one">Skipped %1$d word that benboard cannot use.</item>
-        <item quantity="other">Skipped %1$d words that benboard cannot use.</item>
+        <item quantity="one">Skipped %1$d word (%2$s).</item>
+        <item quantity="other">Skipped %1$d words (%2$s).</item>
     </plurals>
     <plurals name="swiftkey_import_phrases_skipped">
-        <item quantity="one">Skipped %1$d phrase that benboard cannot use.</item>
-        <item quantity="other">Skipped %1$d phrases that benboard cannot use.</item>
+        <item quantity="one">Skipped %1$d phrase (%2$s).</item>
+        <item quantity="other">Skipped %1$d phrases (%2$s).</item>
     </plurals>
     <plurals name="swiftkey_import_phrases_left_out">
         <item quantity="one">Left out %1$d phrase to fit benboard\'s dictionary.</item>
@@ -815,8 +819,8 @@ Default is %1$s</string>
         <item quantity="other">%1$d phrases are already imported.</item>
     </plurals>
     <plurals name="swiftkey_import_lines_skipped">
-        <item quantity="one">Skipped %1$d line (blank, a comment, a number, too long, a phrase, a duplicate or not a word).</item>
-        <item quantity="other">Skipped %1$d lines (blank, comments, numbers, too long, phrases, duplicates or not words).</item>
+        <item quantity="one">Skipped %1$d line (%2$s).</item>
+        <item quantity="other">Skipped %1$d lines (%2$s).</item>
     </plurals>
     <plurals name="swiftkey_import_word_count">
         <item quantity="one">%1$d word</item>
