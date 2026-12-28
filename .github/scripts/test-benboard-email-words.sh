@@ -473,6 +473,15 @@ tap_period() {
   sleep 0.2
 }
 
+type_email_parts() {
+  local localpart="$1" domain="$2" tld="$3"
+  type_word "$localpart"
+  tap_at
+  type_word "$domain"
+  tap_period
+  type_word "$tld"
+}
+
 read_focused_text_box() {
   local xml=""
   for i in 1 2 3; do
@@ -497,65 +506,76 @@ for node in nodes[:1]:
 '
 }
 
-type_address() {
-  type_word "examplename"
-  tap_at
-  type_word "yahoo"
-  tap_period
-  type_word "com"
-}
-
-show_slots_normal() {
-  local context="$1" slot text
+find_address_slot() {
+  local context="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
-    clear_text_box
-    type_word "$context"
-    sleep 1.5
-    tap_suggestion_slot "$slot"
-    sleep 0.8
-    text=$(read_text_box)
-    echo "normal slot $slot after $context: [$text]"
+    text=$(suggestion_slot_text "$context" "$slot")
+    echo "slot $slot after $context ($label): [$text]"
+    if printf '%s' "$text" | grep -Fq "$target"; then
+      echo "found $target in slot $slot ($label): [$text]"
+      return 0
+    fi
   done
+  fail "expected $target in a suggestion slot after $context ($label)"
 }
 
-show_slots_email() {
-  local context="$1" slot text email_coords="$2"
-  for slot in 1 2 3; do
-    "$ADB" shell input tap $email_coords
-    sleep 1
-    clear_text_box
-    sleep 0.3
-    type_word "$context"
-    sleep 1.5
-    screenshot "email-suggest-$context-slot$slot"
-    "$ADB" shell input tap "$( [ "$slot" = 1 ] && echo 300 || ([ "$slot" = 2 ] && echo 720 || echo 1140))" 2160
-    sleep 0.8
-    text=$(read_focused_text_box)
-    echo "email slot $slot after $context: [$text]"
-  done
-}
+# 1. Password box: nothing typed there may be learned.
+"$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-password.log" 2>&1 || true
+sleep 2
+scroll_find "password next" || fail "password field not found"
+PASSWORD_COORDS=$(python3 "$UI" wait "password next" 10) || fail "password field coords not found"
+"$ADB" shell input tap $PASSWORD_COORDS
+wait_keyboard || fail "keyboard not visible for password field"
+sleep 1
+clear_text_box
+type_email_parts "zqxsecret" "example" "com"
+sleep 0.5
+PASSWORD_TYPED=$(read_focused_text_box)
+echo "password typed: [$PASSWORD_TYPED]"
+printf '%s' "$PASSWORD_TYPED" | grep -Fq "zqxsecret@example.com" || fail "password address was not typed: [$PASSWORD_TYPED]"
+screenshot "00-password-typed"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
 
-# 1. Normal text box: type the whole address.
+# 2. Normal text box: type the whole address mid-sentence.
 open_text_box
 clear_text_box
-type_address
+type_word "hi"
+press_space
+type_email_parts "examplename" "yahoo" "com"
 press_space
 TYPED_ADDRESS=$(read_text_box)
 echo "normal typed address: [$TYPED_ADDRESS]"
+printf '%s' "$TYPED_ADDRESS" | grep -Fq "examplename@yahoo.com" || fail "normal address was not typed whole: [$TYPED_ADDRESS]"
 screenshot "01-normal-typed-address"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
 open_text_box
 clear_text_box
+type_word "hi"
+press_space
 type_word "examplen"
 sleep 2
 screenshot "02-normal-suggest-after-address"
-show_slots_normal "examplen"
+find_address_slot "hi examplen" "examplename@yahoo.com" "normal"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 2. Email address field on the dev text edit screen.
+# 3. Password address is not suggested.
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "zqxsecret"
+sleep 2
+screenshot "02b-password-not-suggested"
+assert_no_slot_any "hi zqxsecret" "zqxsecret@example.com" "password-not-learned"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 4. Email address field on the dev text edit screen.
 "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
 sleep 2
 EMAIL_COORDS=$(python3 "$UI" wait "email address done" 20) || fail "email address field not found"
@@ -564,53 +584,152 @@ echo "email field coords: $EMAIL_COORDS"
 wait_keyboard || fail "keyboard not visible for email field"
 sleep 1
 clear_text_box
-type_address
+type_email_parts "examplename" "yahoo" "com"
 sleep 1
 EMAIL_TYPED=$(read_focused_text_box)
 echo "email typed address: [$EMAIL_TYPED]"
+printf '%s' "$EMAIL_TYPED" | grep -Fq "examplename@yahoo.com" || fail "email address not typed: [$EMAIL_TYPED]"
 screenshot "03-email-typed-address"
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 8
+# Press the Done key so the email is remembered when input finishes.
+"$ADB" shell input tap 1332 3028
+sleep 2
 "$ADB" shell input tap $EMAIL_COORDS
 sleep 1
 clear_text_box
 type_word "examplen"
 sleep 2
 screenshot "04-email-suggest-after-address"
-show_slots_email "examplen" "$EMAIL_COORDS"
+for slot in 1 2 3; do
+  "$ADB" shell input tap $EMAIL_COORDS
+  sleep 0.5
+  clear_text_box
+  sleep 0.3
+  type_word "examplen"
+  sleep 1.5
+  "$ADB" shell input tap "$( [ "$slot" = 1 ] && echo 300 || ([ "$slot" = 2 ] && echo 720 || echo 1140))" 2160
+  sleep 0.8
+  TEXT=$(read_focused_text_box)
+  echo "email slot $slot after examplen: [$TEXT]"
+  printf '%s' "$TEXT" | grep -Fq "examplename@yahoo.com" && EMAIL_SLOT_FOUND=1
+done
+[ "${EMAIL_SLOT_FOUND:-0}" = "1" ] || fail "whole email not offered in the email field"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-# 3. Normal sentence checks, printed for the first probe.
+# 5. Normal sentences still behave as before.
 open_text_box
 clear_text_box
 type_word "home"
 tap_period
 type_word "then"
 press_space
-echo "home.then: [$(read_text_box)]"
-clear_text_box
-type_word "e"
-tap_period
-type_word "g"
-tap_period
 sleep 0.5
-echo "e.g.: [$(read_text_box)]"
+HOME_THEN=$(read_text_box)
+echo "home.then: [$HOME_THEN]"
+printf '%s' "$HOME_THEN" | grep -Fq "Home. " || fail "missing space after a full stop: [$HOME_THEN]"
 clear_text_box
 type_word "hello"
 press_space
 press_space
 sleep 0.5
-echo "double space: [$(read_text_box)]"
+DOUBLE=$(read_text_box)
+echo "double space: [$DOUBLE]"
+printf '%s' "$DOUBLE" | grep -Fq "Hello. " || fail "double space did not make a full stop: [$DOUBLE]"
 clear_text_box
 type_word "teh"
 press_space
 sleep 0.5
-echo "autocorrect teh: [$(read_text_box)]"
+AUTOCORRECT=$(read_text_box)
+echo "autocorrect teh: [$AUTOCORRECT]"
+printf '%s' "$AUTOCORRECT" | grep -Fq "The " || fail "autocorrect did not fix teh: [$AUTOCORRECT]"
 screenshot "05-sentence-checks"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
-echo "email probe done"
+# 6. Import whole email addresses from vocabulary.txt and dynamic.lm.
+python3 - "$FILES" <<'PY'
+import os
+import struct
+import sys
+
+out = sys.argv[1]
+with open(os.path.join(out, "vocabulary.txt"), "w", encoding="utf-8") as f:
+    f.write("examplename@example.com\nzqxvocabword\n")
+
+u = lambda n: struct.pack("<I", n)
+
+def varint(x):
+    o = b""
+    while x > 127:
+        o += bytes([x & 127 | 128])
+        x >>= 7
+    return o + bytes([x])
+
+def write_model(name, terms, tree):
+    index = {term: i for i, term in enumerate(terms)}
+
+    def mask(term, i):
+        b = term.encode()
+        base = ((i & 0xffff) ^ 0xff) + len(b)
+        return bytes(x ^ (((p * i * 0xad) ^ base) & 0xff) for p, x in enumerate(b))
+
+    txt = b"".join(mask(t, i) for i, t in enumerate(terms))
+    lens = bytes(len(t.encode()) for t in terms)
+    voca = b"fluevoca" + u(0) + u(0) + b"voca" + u(len(txt)) + txt + u(len(terms)) + lens + b"LOOKUP"
+
+    buf = bytearray()
+    count = 0
+
+    def emit(nodes):
+        nonlocal count
+        for term, cnt, children in nodes:
+            buf.extend(struct.pack("<HI", index[term], cnt))
+            count += 1
+            emit(children)
+            buf.extend(b"\x00\x00")
+
+    emit(tree)
+    header = bytes([0x10]) + varint(1700000000) + bytes([0x18]) + varint(1766700000)
+    body = u(0) + voca + b"vocadmap" + u(0) + u(len(header)) + header + b"dmap" + u(count) + bytes(buf) + u(0) + b"dmapflue"
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(b"flue" + u(len(body)) + body)
+
+starters = ["starter" + chr(ord("a") + i // 26) + chr(ord("a") + i % 26) for i in range(74)]
+terms = [""] + starters + ["zqxdyn@example.com"]
+write_model("dynamic.lm", terms, [])
+PY
+
+APP_FILES="/data/data/$PACKAGE/files"
+"$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES" >/dev/null 2>&1 || true
+for f in vocabulary.txt dynamic.lm; do
+  "$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/$f'" < "$FILES/$f" > "$OUT/push-$f.log" 2>&1 || fail "could not push $f"
+done
+sleep 1
+open_import_activity "file://$APP_FILES/vocabulary.txt" "file://$APP_FILES/dynamic.lm"
+python3 "$UI" has_text "Found 2 lines in this file." 20 || fail "vocabulary line count not shown"
+python3 "$UI" has_text "2 usable words." 5 || fail "vocabulary usable word count not shown"
+python3 "$UI" has_text "Found 75 words in dynamic.lm." 5 || fail "dynamic word count not shown"
+python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
+python3 "$UI" has_text "Add 3 words" 5 || fail "add 3 words button not shown"
+screenshot "06-import-confirm"
+tap_text "Add 3 words" 10 || fail "confirm button not found"
+python3 "$UI" has_text "Added 3 words." 30 || fail "added word count not shown"
+screenshot "07-import-done"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "zqxdyn"
+sleep 2
+screenshot "08-imported-email-suggestion"
+find_address_slot "hi zqxdyn" "zqxdyn@example.com" "imported-email"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+echo "email words test done"

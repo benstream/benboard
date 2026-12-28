@@ -36,6 +36,7 @@ import org.futo.inputmethod.keyboard.Keyboard;
 import org.futo.inputmethod.keyboard.KeyboardSwitcher;
 import org.futo.inputmethod.latin.BinaryDictionary;
 import org.futo.inputmethod.latin.DictionaryFacilitator;
+import org.futo.inputmethod.latin.EmailAddressKt;
 import org.futo.inputmethod.latin.LastComposedWord;
 import org.futo.inputmethod.latin.NgramContext;
 import org.futo.inputmethod.latin.RichInputConnection;
@@ -1214,6 +1215,15 @@ public final class InputLogic {
         final int codePoint = event.mCodePoint;
         final SettingsValues settingsValues = inputTransaction.mSettingsValues;
         final boolean wasComposingWord = mWordComposer.isComposingWord();
+        if (codePoint == Constants.CODE_PERIOD
+                && wasComposingWord
+                && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                && EmailAddressKt.isEmailAddressInProgress(mWordComposer.getTypedWord())) {
+            mWordComposer.applyProcessedEvent(event);
+            setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
+            inputTransaction.setRequiresUpdateSuggestions();
+            return;
+        }
         // We avoid sending spaces in languages without spaces if we were composing.
         final boolean shouldAvoidSendingCode = Constants.CODE_SPACE == codePoint
                 && !settingsValues.mSpacingAndPunctuations.currentLanguageHasSpaces
@@ -2048,6 +2058,10 @@ public final class InputLogic {
         }
 
         if (TextUtils.isEmpty(suggestion)) return;
+        if (suggestion.indexOf('@') != -1) {
+            if (!EmailAddressKt.isWholeEmailAddress(suggestion)) return;
+            mDictionaryFacilitator.onEmailTyped(suggestion);
+        }
         final boolean wasAutoCapitalized =
                 mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
         final long timeStampInSeconds = TimeUnit.MILLISECONDS.toSeconds(

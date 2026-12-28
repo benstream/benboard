@@ -103,12 +103,12 @@ class SwiftKeyWordImportTest {
         val text = "\n   \n12345\n!!!\nhttps://example.com\na@b.com\n@Meta\n.com\nNew York\n" +
             "a".repeat(49) + "\n" + "b".repeat(48) + "\n"
         val result = parseText(text)
-        assertEquals(listOf("b".repeat(48)), result.words)
+        assertEquals(listOf("a@b.com", "b".repeat(48)), result.words)
         assertEquals(2, result.skippedBlank)
         assertEquals(1, result.skippedNumberOnly)
         assertEquals(1, result.skippedPhrase)
         assertEquals(1, result.skippedTooLong)
-        assertEquals(5, result.skippedNotWord)
+        assertEquals(4, result.skippedNotWord)
     }
 
     @Test
@@ -264,8 +264,15 @@ class SwiftKeyWordImportTest {
         assertFalse(isUsableWord("123"))
         assertFalse(isUsableWord("!!!"))
         assertFalse(isUsableWord("https://example.com"))
-        assertFalse(isUsableWord("a@b.com"))
+        assertTrue(isUsableWord("a@b.com"))
+        assertTrue(isUsableWord("first.last+tag@example.co.uk"))
+        assertTrue(isUsableWord("user_name@example.com"))
         assertFalse(isUsableWord("@Meta"))
+        assertFalse(isUsableWord("example@"))
+        assertFalse(isUsableWord("example@host"))
+        assertFalse(isUsableWord("a@@b.com"))
+        assertFalse(isUsableWord("example@example."))
+        assertFalse(isUsableWord("example@.com"))
         assertFalse(isUsableWord(".com"))
         assertFalse(isUsableWord("google."))
         assertFalse(isUsableWord("a".repeat(49)))

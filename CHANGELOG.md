@@ -4,6 +4,16 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## Unreleased
+
+### Added
+
+- Whole email addresses are imported as words from both SwiftKey files, `vocabulary.txt` and `dynamic.lm`, and counted as usable words on the import screen. An address has to be a single entry in the file; pieces of an address are not joined.
+
+### Fixed
+
+- Typing a whole email address now learns and suggests the whole address instead of the part before the dot. A cut-off address such as "examplename@yahoo" is no longer listed as a suggestion.
+
 ## 1.1.1
 
 ### Added
