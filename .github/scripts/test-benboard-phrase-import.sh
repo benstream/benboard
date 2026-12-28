@@ -586,6 +586,14 @@ upgrade_tree = [
 ]
 write_model("upgrade.lm", upgrade_terms, upgrade_tree)
 
+# seed.lm: the entries a 1.1 import of upgrade.lm would have put in the
+# history dictionary and personal dictionary.
+seed_tree = [
+    ("starteraa", 20, [("starterab", 12, [("zqxupone", 12, [])])]),
+    ("zqxupone", 20, [("zqxuptwo", 20, [])]),
+]
+write_model("seed.lm", upgrade_terms, seed_tree)
+
 import json
 upgrade_record = {
     "version": 1,
@@ -1113,19 +1121,30 @@ tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove menu it
 tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 3
 "$ADB" shell "run-as $PACKAGE mkdir -p $APP_FILES/SwiftKeyImport" >/dev/null 2>&1 || fail "could not create SwiftKeyImport folder"
-"$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/SwiftKeyImport/en_us.json'" < "$FILES/upgrade-record.json" > "$OUT/push-upgrade-record.log" 2>&1 || fail "could not push upgrade record"
+"$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/seed.lm'" < "$FILES/seed.lm" > "$OUT/push-seed-lm.log" 2>&1 || fail "could not push seed.lm"
 "$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/upgrade.lm'" < "$FILES/upgrade.lm" > "$OUT/push-upgrade-lm.log" 2>&1 || fail "could not push upgrade.lm"
+sleep 1
+open_personal_dictionary
+open_import_activity "$(file_uri "seed.lm")"
+python3 "$UI" has_text "Found 77 words in dynamic.lm." 20 || fail "seed.lm word count not shown"
+python3 "$UI" has_text "Found 3 phrases in dynamic.lm." 5 || fail "seed.lm phrase count not shown"
+tap_text "Add 3 words and 3 phrases" 10 || fail "seed.lm confirm button not found"
+python3 "$UI" has_text "Added 3 words." 30 || fail "seed.lm words not added"
+python3 "$UI" has_text "Added 3 phrases." 5 || fail "seed.lm phrases not added"
+tap_exact "Done" 10 || fail "Done button not found"
+sleep 1
+"$ADB" shell "run-as $PACKAGE sh -c 'cat > $APP_FILES/SwiftKeyImport/en_us.json'" < "$FILES/upgrade-record.json" > "$OUT/push-upgrade-record.log" 2>&1 || fail "could not push upgrade record"
 sleep 1
 open_personal_dictionary
 open_import_activity "$(file_uri "upgrade.lm")"
 python3 "$UI" has_text "Found 77 words in dynamic.lm." 20 || fail "upgrade.lm word count not shown"
 python3 "$UI" has_text "Found 4 phrases in dynamic.lm." 5 || fail "upgrade.lm phrase count not shown"
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "upgrade.lm starter count not shown"
+python3 "$UI" has_text "3 words are already in your dictionary." 5 || fail "upgrade.lm already-present word count not shown"
 python3 "$UI" has_text "2 phrases are already imported." 5 || fail "upgrade.lm already-imported count not shown"
 screenshot "35-upgrade-confirm"
-tap_text "Add 3 words and 2 phrases" 10 || fail "upgrade.lm confirm button not found"
-python3 "$UI" has_text "Added 3 words." 30 || fail "upgrade.lm words not added"
-python3 "$UI" has_text "Added 2 phrases." 5 || fail "upgrade.lm phrases not added"
+tap_text "Add 2 phrases" 10 || fail "upgrade.lm confirm button not found"
+python3 "$UI" has_text "Added 2 phrases." 30 || fail "upgrade.lm phrases not added"
 screenshot "36-upgrade-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
