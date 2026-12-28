@@ -721,7 +721,11 @@ tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 
 open_personal_dictionary
-scroll_find "examplename@example.com" || fail "vocabulary email not in personal dictionary"
+python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown"
+python3 "$UI" has "3 words" 5 || fail "personal dictionary word count not shown"
+tap_text "English (United States)" 10 || fail "language row not found"
+sleep 1
+python3 "$UI" has "examplename@example.com" 10 || fail "vocabulary email not in personal dictionary"
 python3 "$UI" has "zqxdyn@example.com" 5 || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
 
