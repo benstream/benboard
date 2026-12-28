@@ -115,6 +115,7 @@ if [ "$BOOTED" != "1" ]; then
   exit 1
 fi
 sleep 5
+"$ADB" logcat -G 16M >/dev/null 2>&1 || true
 
 "$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
 "$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
@@ -360,13 +361,16 @@ press_space() {
   sleep 0.4
 }
 
-log_line_count() {
-  "$ADB" logcat -d -v threadtime 2>/dev/null | wc -l | tr -d ' \r'
+log_mark() {
+  "$ADB" shell log -t BENBOARD_LOG "$1" >/dev/null 2>&1 || true
 }
 
-log_since() {
-  local start="$1"
-  "$ADB" logcat -d -v threadtime 2>/dev/null | tail -n +$((start + 1))
+log_after_marker() {
+  "$ADB" logcat -d -v threadtime 2>/dev/null | awk -v marker="$1" '
+    index($0, marker) > 0 { found = 1; buf = ""; next }
+    found { buf = buf $0 "\n" }
+    END { if (!found) exit 2; printf "%s", buf }
+  '
 }
 
 type_round_phrase() {
@@ -384,13 +388,21 @@ type_round_phrase() {
 learning_round() {
   local label="$1"
   shift
-  local attempt start_lines round_log
+  local attempt marker round_log presses
   for attempt in 1 2 3; do
-    start_lines=$(log_line_count)
+    marker="BENBOARD_ROUND_${label}_attempt${attempt}_$$_${RANDOM}"
+    log_mark "$marker"
     "$@"
     sleep 1
-    round_log=$(log_since "$start_lines")
+    if ! round_log=$(log_after_marker "$marker"); then
+      fail "the log was incomplete for $label attempt $attempt: marker missing"
+    fi
     echo "$round_log" > "$OUT/$label-attempt$attempt-logcat.txt"
+    presses=$(grep -c 'KeyboardState: onPressKey' <<< "$round_log" || true)
+    if [ "$presses" -eq 0 ]; then
+      fail "the log was incomplete for $label attempt $attempt: no KeyboardState: onPressKey lines"
+    fi
+    echo "Learning round $label attempt $attempt: $presses key presses in the log"
     if ! grep -q 'Skipping learning due to slow InputConnection' <<< "$round_log"; then
       return 0
     fi

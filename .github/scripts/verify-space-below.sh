@@ -136,6 +136,7 @@ if [ "$BOOTED" != "1" ]; then
   exit 1
 fi
 sleep 5
+"$ADB" logcat -G 16M >/dev/null 2>&1 || true
 
 "$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
 "$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
@@ -264,11 +265,21 @@ save_failure() {
 }
 
 log_line_count() {
-  "$ADB" logcat -d -v threadtime 2>/dev/null | wc -l | tr -d ' \r'
+  local marker="BENBOARD_MARK_$$_${RANDOM}"
+  "$ADB" shell log -t BENBOARD_LOG "$marker" >/dev/null 2>&1 || true
+  printf '%s' "$marker"
 }
 log_since() {
-  local start="$1"
-  "$ADB" logcat -d -v threadtime 2>/dev/null | tail -n +$((start + 1))
+  local marker="$1" out
+  if ! out=$("$ADB" logcat -d -v threadtime 2>/dev/null | awk -v marker="$marker" '
+      index($0, marker) > 0 { found = 1; buf = ""; next }
+      found { buf = buf $0 "\n" }
+      END { if (!found) exit 2; printf "%s", buf }'); then
+    echo "The log was incomplete: marker $marker missing" >&2
+    save_failure "log-incomplete"
+    exit 1
+  fi
+  printf '%s' "$out"
 }
 
 APK="${BENBOARD_APK:-dist/benboard.apk}"
