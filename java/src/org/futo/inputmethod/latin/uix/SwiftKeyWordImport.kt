@@ -84,6 +84,26 @@ data class SwiftKeyWordListParseResult(
     }
 }
 
+fun joinReasons(reasons: List<String>): String = when (reasons.size) {
+    0 -> ""
+    1 -> reasons[0]
+    else -> reasons.dropLast(1).joinToString(", ") + " or " + reasons.last()
+}
+
+fun SwiftKeyWordListParseResult.skipReasons(): List<String> {
+    val reasons = ArrayList<String>()
+    if (skippedBlank > 0) reasons.add("blank")
+    if (skippedComment > 0) reasons.add("comments")
+    if (skippedNumberOnly > 0) reasons.add("numbers")
+    if (skippedTooLong > 0) reasons.add("too long")
+    if (skippedPhrase > 0) reasons.add("phrases")
+    if (duplicateLines > 0) reasons.add("duplicates")
+    if (skippedNotWord > 0) reasons.add("not words")
+    return reasons
+}
+
+fun SwiftKeyWordListParseResult.skipReasonText(): String = joinReasons(skipReasons())
+
 data class SwiftKeyImportPlan(
     val toAdd: List<String>,
     val alreadyPresent: Int

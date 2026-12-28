@@ -679,9 +679,15 @@ sealed class SwiftKeyImportState {
         val phrasesFailed: Int,
         val alreadyPresentWords: Int,
         val alreadyImportedPhrases: Int,
-        val skippedWords: Int,
-        val skippedPhrases: Int,
+        val wordParse: SwiftKeyWordListParseResult?,
+        val hasModelFile: Boolean,
+        val wordsFound: Int,
         val starterWordsLeftOut: Int,
+        val skippedTerms: Int,
+        val skippedTermReasons: Map<SwiftKeySkipReason, Int>,
+        val phrasesFound: Int,
+        val skippedPhrases: Int,
+        val skippedPhraseReasons: Map<SwiftKeySkipReason, Int>,
         val leftOutPhrases: Int
     ) : SwiftKeyImportState()
     data class Undone(val removedWords: Int, val removedPhrases: Int) : SwiftKeyImportState()
@@ -696,6 +702,94 @@ enum class SwiftKeyImportError {
     NotText,
     NotUsable,
     ReadFailed
+}
+
+@Composable
+private fun SwiftKeyImportFileBreakdown(
+    wordParse: SwiftKeyWordListParseResult?,
+    hasModelFile: Boolean,
+    wordsFound: Int,
+    starterWordsLeftOut: Int,
+    skippedTerms: Int,
+    skippedTermReasons: Map<SwiftKeySkipReason, Int>,
+    phrasesFound: Int,
+    skippedPhrases: Int,
+    skippedPhraseReasons: Map<SwiftKeySkipReason, Int>,
+    leftOutPhrases: Int
+) {
+    wordParse?.let { parse ->
+        val linesFound = parse.totalLines
+        Text(
+            pluralStringResource(R.plurals.swiftkey_import_lines_found, linesFound, linesFound),
+            modifier = Modifier.padding(16.dp, 8.dp)
+        )
+        if (parse.skipped > 0) {
+            val reasons = parse.skipReasonText()
+            Text(
+                pluralStringResource(R.plurals.swiftkey_import_lines_skipped, parse.skipped, parse.skipped, reasons),
+                modifier = Modifier.padding(16.dp, 8.dp)
+            )
+        }
+        val usable = parse.words.size
+        Text(
+            pluralStringResource(R.plurals.swiftkey_import_words_usable, usable, usable),
+            modifier = Modifier.padding(16.dp, 8.dp)
+        )
+    }
+    if (hasModelFile) {
+        Text(
+            pluralStringResource(R.plurals.swiftkey_import_model_words_found, wordsFound, wordsFound),
+            modifier = Modifier.padding(16.dp, 8.dp)
+        )
+        Text(
+            pluralStringResource(R.plurals.swiftkey_import_model_phrases_found, phrasesFound, phrasesFound),
+            modifier = Modifier.padding(16.dp, 8.dp)
+        )
+        if (starterWordsLeftOut > 0) {
+            Text(
+                pluralStringResource(
+                    R.plurals.swiftkey_import_starter_left_out,
+                    starterWordsLeftOut,
+                    starterWordsLeftOut
+                ),
+                modifier = Modifier.padding(16.dp, 8.dp)
+            )
+        }
+        if (skippedTerms > 0) {
+            val reasons = formatSkipReasons(skippedTermReasons)
+            Text(
+                pluralStringResource(
+                    R.plurals.swiftkey_import_terms_skipped,
+                    skippedTerms,
+                    skippedTerms,
+                    reasons
+                ),
+                modifier = Modifier.padding(16.dp, 8.dp)
+            )
+        }
+        if (skippedPhrases > 0) {
+            val reasons = formatSkipReasons(skippedPhraseReasons)
+            Text(
+                pluralStringResource(
+                    R.plurals.swiftkey_import_phrases_skipped,
+                    skippedPhrases,
+                    skippedPhrases,
+                    reasons
+                ),
+                modifier = Modifier.padding(16.dp, 8.dp)
+            )
+        }
+        if (leftOutPhrases > 0) {
+            Text(
+                pluralStringResource(
+                    R.plurals.swiftkey_import_phrases_left_out,
+                    leftOutPhrases,
+                    leftOutPhrases
+                ),
+                modifier = Modifier.padding(16.dp, 8.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -763,71 +857,18 @@ fun SwiftKeyImportScreen(
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                state.wordParse?.let { parse ->
-                    val found = parse.words.size
-                    Text(
-                        pluralStringResource(R.plurals.swiftkey_import_words_found, found, found),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                    if (parse.skipped > 0) {
-                        Text(
-                            pluralStringResource(R.plurals.swiftkey_import_lines_skipped, parse.skipped, parse.skipped),
-                            modifier = Modifier.padding(16.dp, 8.dp)
-                        )
-                    }
-                }
-                if (state.hasModelFile) {
-                    val wordsFound = state.phrasePlan.learnedWordsFound
-                    val phrasesFound = state.phrasePlan.phrasesFound
-                    Text(
-                        pluralStringResource(R.plurals.swiftkey_import_model_words_found, wordsFound, wordsFound),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                    Text(
-                        pluralStringResource(R.plurals.swiftkey_import_model_phrases_found, phrasesFound, phrasesFound),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                    if (state.phrasePlan.starterWordsLeftOut > 0) {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.swiftkey_import_starter_left_out,
-                                state.phrasePlan.starterWordsLeftOut,
-                                state.phrasePlan.starterWordsLeftOut
-                            ),
-                            modifier = Modifier.padding(16.dp, 8.dp)
-                        )
-                    }
-                    if (state.phrasePlan.skippedTerms > 0) {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.swiftkey_import_terms_skipped,
-                                state.phrasePlan.skippedTerms,
-                                state.phrasePlan.skippedTerms
-                            ),
-                            modifier = Modifier.padding(16.dp, 8.dp)
-                        )
-                    }
-                    if (state.phrasePlan.skippedPhrases > 0) {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.swiftkey_import_phrases_skipped,
-                                state.phrasePlan.skippedPhrases,
-                                state.phrasePlan.skippedPhrases
-                            ),
-                            modifier = Modifier.padding(16.dp, 8.dp)
-                        )
-                    }
-                    if (state.phrasePlan.leftOutPhrases > 0) {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.swiftkey_import_phrases_left_out,
-                                state.phrasePlan.leftOutPhrases,
-                                state.phrasePlan.leftOutPhrases
-                            ),
-                            modifier = Modifier.padding(16.dp, 8.dp)
-                        )
-                    }
-                }
+                SwiftKeyImportFileBreakdown(
+                    wordParse = state.wordParse,
+                    hasModelFile = state.hasModelFile,
+                    wordsFound = state.phrasePlan.wordsFound,
+                    starterWordsLeftOut = state.phrasePlan.starterWordsLeftOut,
+                    skippedTerms = state.phrasePlan.skippedTerms,
+                    skippedTermReasons = state.phrasePlan.skippedTermReasons,
+                    phrasesFound = state.phrasePlan.phrasesFound,
+                    skippedPhrases = state.phrasePlan.skippedPhrases,
+                    skippedPhraseReasons = state.phrasePlan.skippedPhraseReasons,
+                    leftOutPhrases = state.phrasePlan.leftOutPhrases
+                )
                 if (state.wordPlan.alreadyPresent > 0) {
                     Text(
                         pluralStringResource(
@@ -876,9 +917,10 @@ fun SwiftKeyImportScreen(
                     )
                 }
                 val wordsToAdd = state.wordPlan.toAdd.size
-                val phrasesToAdd = state.phrasePlan.phrases.count { !it.context }
+                val phrasesToAdd = state.phrasePlan.phrasesToAdd
+                val usablePhrases = state.phrasePlan.phrasesFound - state.phrasePlan.skippedPhrases
                 val foundAnything = (state.wordParse?.words?.isNotEmpty() == true) ||
-                    (state.hasModelFile && (state.phrasePlan.learnedWordsFound > 0 || state.phrasePlan.phrasesFound > 0))
+                    (state.hasModelFile && (state.phrasePlan.learnedWordsFound > 0 || usablePhrases > 0))
                 if (!foundAnything) {
                     Text(
                         stringResource(R.string.swiftkey_import_no_words),
@@ -930,18 +972,18 @@ fun SwiftKeyImportScreen(
                 )
             }
             is SwiftKeyImportState.Done -> {
-                if (state.wordsAdded > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.swiftkey_import_words_added, state.wordsAdded, state.wordsAdded),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                }
-                if (state.phrasesAdded > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.swiftkey_import_phrases_added, state.phrasesAdded, state.phrasesAdded),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                }
+                SwiftKeyImportFileBreakdown(
+                    wordParse = state.wordParse,
+                    hasModelFile = state.hasModelFile,
+                    wordsFound = state.wordsFound,
+                    starterWordsLeftOut = state.starterWordsLeftOut,
+                    skippedTerms = state.skippedTerms,
+                    skippedTermReasons = state.skippedTermReasons,
+                    phrasesFound = state.phrasesFound,
+                    skippedPhrases = state.skippedPhrases,
+                    skippedPhraseReasons = state.skippedPhraseReasons,
+                    leftOutPhrases = state.leftOutPhrases
+                )
                 if (state.alreadyPresentWords > 0) {
                     Text(
                         pluralStringResource(
@@ -962,39 +1004,15 @@ fun SwiftKeyImportScreen(
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                if (state.skippedWords > 0) {
+                if (state.wordsAdded > 0) {
                     Text(
-                        pluralStringResource(R.plurals.swiftkey_import_lines_skipped, state.skippedWords, state.skippedWords),
+                        pluralStringResource(R.plurals.swiftkey_import_words_added, state.wordsAdded, state.wordsAdded),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
-                if (state.skippedPhrases > 0) {
+                if (state.phrasesAdded > 0) {
                     Text(
-                        pluralStringResource(
-                            R.plurals.swiftkey_import_phrases_skipped,
-                            state.skippedPhrases,
-                            state.skippedPhrases
-                        ),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                }
-                if (state.starterWordsLeftOut > 0) {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.swiftkey_import_starter_left_out,
-                            state.starterWordsLeftOut,
-                            state.starterWordsLeftOut
-                        ),
-                        modifier = Modifier.padding(16.dp, 8.dp)
-                    )
-                }
-                if (state.leftOutPhrases > 0) {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.swiftkey_import_phrases_left_out,
-                            state.leftOutPhrases,
-                            state.leftOutPhrases
-                        ),
+                        pluralStringResource(R.plurals.swiftkey_import_phrases_added, state.phrasesAdded, state.phrasesAdded),
                         modifier = Modifier.padding(16.dp, 8.dp)
                     )
                 }
@@ -1478,19 +1496,24 @@ class ImportResourceActivity : ComponentActivity() {
                         val model = modelParse?.model
                         val phrasePlan = if (model != null) {
                             val existingRecord = SwiftKeyPhraseImportStore.loadEntries(context, targetLocale)
-                            planSwiftKeyPhraseImport(model, existingRecord)
+                            val existingContextKeys = SwiftKeyPhraseImportStore.loadContextKeys(context, targetLocale)
+                            planSwiftKeyPhraseImport(model, existingRecord, existingContextKeys)
                         } else {
                             SwiftKeyPhraseImportPlan(
                                 learnedWords = emptyList(),
                                 wordCounts = emptyMap(),
                                 phrases = emptyList(),
                                 learnedWordsFound = 0,
+                                wordsFound = 0,
                                 phrasesFound = 0,
                                 starterWordsLeftOut = 0,
                                 skippedTerms = 0,
+                                skippedTermReasons = emptyMap(),
                                 skippedPhrases = 0,
+                                skippedPhraseReasons = emptyMap(),
                                 leftOutPhrases = 0,
                                 alreadyImportedPhrases = 0,
+                                phrasesToAdd = 0,
                                 alreadyImportedWords = 0
                             )
                         }
@@ -1569,9 +1592,15 @@ class ImportResourceActivity : ComponentActivity() {
                     phrasesFailed = outcome.phrasesFailed,
                     alreadyPresentWords = state.wordPlan.alreadyPresent,
                     alreadyImportedPhrases = state.phrasePlan.alreadyImportedPhrases,
-                    skippedWords = state.wordParse?.skipped ?: 0,
-                    skippedPhrases = state.phrasePlan.skippedPhrases,
+                    wordParse = state.wordParse,
+                    hasModelFile = state.hasModelFile,
+                    wordsFound = state.phrasePlan.wordsFound,
                     starterWordsLeftOut = state.phrasePlan.starterWordsLeftOut,
+                    skippedTerms = state.phrasePlan.skippedTerms,
+                    skippedTermReasons = state.phrasePlan.skippedTermReasons,
+                    phrasesFound = state.phrasePlan.phrasesFound,
+                    skippedPhrases = state.phrasePlan.skippedPhrases,
+                    skippedPhraseReasons = state.phrasePlan.skippedPhraseReasons,
                     leftOutPhrases = state.phrasePlan.leftOutPhrases
                 )
             )
