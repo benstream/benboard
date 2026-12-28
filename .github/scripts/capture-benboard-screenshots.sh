@@ -610,7 +610,10 @@ letter_swipe_word() {
       new=${after#"$before"}
     fi
     result="fail"
-    if [ "$mode" = "after" ] && [ "$after" = "$before" -o "$new" = "$after" ]; then
+    if [ "$after" = "$before" ]; then
+      echo "Letter swipe $label inserted nothing: before=[$before] after=[$after]" >&2
+      result="stop"
+    elif [ "$mode" = "after" ] && [ "$new" = "$after" ]; then
       echo "Letter swipe $label did not keep the existing text: before=[$before] after=[$after]" >&2
       result="stop"
     elif [ -z "$new" ]; then
