@@ -501,7 +501,7 @@ def write_model(name, terms, tree):
     with open(os.path.join(out, name), "wb") as f:
         f.write(b"flue" + u(len(body)) + body)
 
-starters = ["starter%02d" % i for i in range(1, 75)]
+starters = ["starter" + chr(ord("a") + i // 26) + chr(ord("a") + i % 26) for i in range(74)]
 
 terms = [""] + starters + [
     "zqxalpha", "zqxbeta", "zqxgamma", "zqxdelta",
@@ -513,8 +513,8 @@ tree = [
     ("zqxepsilon", 25, [("zqxzeta", 20, [("zqxeta", 15, [])])]),
     ("zqxgamma", 18, [("zqxdelta", 25, [])]),
     ("zqxwordone", 12, [("zqxalpha", 0, [])]),
-    ("starter01", 15, [("zqxalpha", 15, [])]),
-    ("starter02", 7, [("starter03", 7, [])]),
+    ("starteraa", 15, [("zqxalpha", 15, [])]),
+    ("starterab", 7, [("starterac", 7, [])]),
     ("zqxbad!", 5, [("zqxalpha", 5, [])]),
     ("12345", 5, [("zqxalpha", 5, [])]),
     ("zqx😀", 5, [("zqxalpha", 5, [])]),
@@ -524,7 +524,7 @@ write_model("dynamic.lm", terms, tree)
 # undo.lm: a bigram whose entry is also the parent of a typed trigram.
 undo_terms = [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"]
 write_model("undo.lm", undo_terms, [("zqxb", 30, [("zqxa", 30, [])]),
-    ("starter01", 12, [("starter02", 12, [("zqxa", 12, [])])])])
+    ("starteraa", 12, [("starterab", 12, [("zqxa", 12, [])])])])
 
 # typed.lm: just the words used by the typed phrases in the cleanup test.
 write_model("typed.lm", [""] + starters + ["zqxa", "zqxb", "zqxc", "zqxd", "zqxe"], [])
@@ -580,8 +580,8 @@ write_model("large.lm", [""] + starters + large_words, large_tree)
 # context entry, plus a new starter-only phrase and a learned bigram.
 upgrade_terms = [""] + starters + ["zqxupone", "zqxuptwo", "zqxupthree"]
 upgrade_tree = [
-    ("starter01", 20, [("starter02", 20, [("zqxupone", 12, [])])]),
-    ("starter03", 8, [("starter04", 8, [])]),
+    ("starteraa", 20, [("starterab", 20, [("zqxupone", 12, [])])]),
+    ("starterac", 8, [("starterad", 8, [])]),
     ("zqxupone", 20, [("zqxuptwo", 20, [])]),
 ]
 write_model("upgrade.lm", upgrade_terms, upgrade_tree)
@@ -593,11 +593,11 @@ upgrade_record = {
     "entries": [
         {"words": ["zqxupone"], "count": 20},
         {"words": ["zqxuptwo"], "count": 20},
-        {"words": ["starter01"], "count": 20},
-        {"words": ["starter02"], "count": 1},
+        {"words": ["starteraa"], "count": 20},
+        {"words": ["starterab"], "count": 1},
         {"words": ["zqxupone", "zqxuptwo"], "count": 20},
-        {"words": ["starter01", "starter02", "zqxupone"], "count": 12},
-        {"words": ["starter01", "starter02"], "count": 12, "context": True},
+        {"words": ["starteraa", "starterab", "zqxupone"], "count": 12},
+        {"words": ["starteraa", "starterab"], "count": 12, "context": True},
     ],
 }
 with open(os.path.join(out, "upgrade-record.json"), "w", encoding="utf-8") as f:
@@ -697,11 +697,11 @@ sleep 2
 screenshot "07-after-import-zqxgamma"
 assert_slot_contains "zqxgamma" 2 "zqxdelta" "after-import"
 clear_text_box
-type_word "starter02"
+type_word "starterab"
 press_space
 sleep 2
-screenshot "07b-after-import-starter02"
-assert_slot_contains "starter02" 2 "starter03" "after-import-starter-only"
+screenshot "07b-after-import-starterab"
+assert_slot_contains "starterab" 2 "starterac" "after-import-starter-only"
 clear_text_box
 
 # 4. Typing the phrase strengthens it and keeps it predicted. Learning only runs
@@ -785,11 +785,11 @@ sleep 2
 screenshot "13-after-undo-zqxgamma"
 assert_any_slot_contains "zqxgamma" "zqxdelta" "after-undo-typed"
 clear_text_box
-type_word "starter02"
+type_word "starterab"
 press_space
 sleep 2
-screenshot "13b-after-undo-starter02"
-assert_no_slot_any "starter02" "starter03" "after-undo-starter-only"
+screenshot "13b-after-undo-starterab"
+assert_no_slot_any "starterab" "starterac" "after-undo-starter-only"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -813,11 +813,11 @@ sleep 2
 screenshot "16-restored-zqxalpha"
 assert_slot_contains "zqxalpha" 2 "zqxbeta" "after-restore"
 clear_text_box
-type_word "starter02"
+type_word "starterab"
 press_space
 sleep 2
-screenshot "16b-restored-starter02"
-assert_slot_contains "starter02" 2 "starter03" "after-restore-starter-only"
+screenshot "16b-restored-starterab"
+assert_slot_contains "starterab" 2 "starterac" "after-restore-starter-only"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -1135,14 +1135,14 @@ import json, sys
 record = json.load(open(sys.argv[1], encoding="utf-8"))
 entries = {tuple(e["words"]): (e["count"], bool(e.get("context", False))) for e in record["entries"]}
 expected = {
-    ("starter01", "starter02"): (20, False),
-    ("starter03", "starter04"): (8, False),
+    ("starteraa", "starterab"): (20, False),
+    ("starterac", "starterad"): (8, False),
     ("zqxupone", "zqxuptwo"): (20, False),
-    ("starter01", "starter02", "zqxupone"): (12, False),
-    ("starter01",): (20, False),
-    ("starter02",): (1, False),
-    ("starter03",): (8, False),
-    ("starter04",): (1, False),
+    ("starteraa", "starterab", "zqxupone"): (12, False),
+    ("starteraa",): (20, False),
+    ("starterab",): (1, False),
+    ("starterac",): (8, False),
+    ("starterad",): (1, False),
     ("zqxupone",): (20, False),
     ("zqxuptwo",): (20, False),
 }
@@ -1158,17 +1158,17 @@ python3 "$UI" has_text "3 words, 4 phrases" 10 || fail "upgrade.lm remove menu c
 screenshot "37-upgrade-remove-menu"
 open_text_box
 clear_text_box
-type_word "starter01"
+type_word "starteraa"
 press_space
 sleep 2
-screenshot "38-upgrade-starter01"
-assert_slot_contains "starter01" 2 "starter02" "upgrade-starter01"
+screenshot "38-upgrade-starteraa"
+assert_slot_contains "starteraa" 2 "starterab" "upgrade-starteraa"
 clear_text_box
-type_word "starter03"
+type_word "starterac"
 press_space
 sleep 2
-screenshot "39-upgrade-starter03"
-assert_slot_contains "starter03" 2 "starter04" "upgrade-starter03"
+screenshot "39-upgrade-starterac"
+assert_slot_contains "starterac" 2 "starterad" "upgrade-starterac"
 clear_text_box
 type_word "zqxupone"
 press_space
@@ -1184,17 +1184,17 @@ tap_exact "Remove" 10 || fail "Remove confirm button not found"
 sleep 3
 open_text_box
 clear_text_box
-type_word "starter01"
+type_word "starteraa"
 press_space
 sleep 2
-screenshot "41-upgrade-after-remove-starter01"
-assert_no_slot_any "starter01" "starter02" "upgrade-after-remove-starter01"
+screenshot "41-upgrade-after-remove-starteraa"
+assert_no_slot_any "starteraa" "starterab" "upgrade-after-remove-starteraa"
 clear_text_box
-type_word "starter03"
+type_word "starterac"
 press_space
 sleep 2
-screenshot "42-upgrade-after-remove-starter03"
-assert_no_slot_any "starter03" "starter04" "upgrade-after-remove-starter03"
+screenshot "42-upgrade-after-remove-starterac"
+assert_no_slot_any "starterac" "starterad" "upgrade-after-remove-starterac"
 clear_text_box
 type_word "zqxupone"
 press_space
