@@ -4,6 +4,12 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## Unreleased
+
+### Fixed
+
+- Importing SwiftKey words and phrases no longer leaves the screen stuck on the "Adding phrases" progress message after the import has finished. On a very fast import, the finished screen could be replaced by the last progress update.
+
 ## 1.1.1
 
 ### Added
