@@ -854,27 +854,42 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         updateDictionaryGroupWeights();
 
-        if(keyboard.mId.mMode == KeyboardId.MODE_EMAIL && mEmailDictionary != null) {
-            boolean isTypingDomain = ngramContext.fullContext.contains("@");
+        final boolean isEmailKeyboard = keyboard.mId.mMode == KeyboardId.MODE_EMAIL;
+        final ArrayList<SuggestedWordInfo> emailDictionarySuggestions = new ArrayList<>();
+        if(mEmailDictionary != null) {
+            boolean isTypingDomain = isEmailKeyboard && ngramContext.fullContext.contains("@");
             NgramContext ngramContextForEmail = isTypingDomain ? NgramContext.EMAIL_DOMAIN : NgramContext.BEGINNING_OF_SENTENCE;
 
             final ArrayList<SuggestedWordInfo> dictionarySuggestions =
                     mEmailDictionary.getSuggestions(composedData, ngramContextForEmail, proximityInfoHandle, settingsValuesForSuggestion, sessionId, 1.5f, weightOfLangModelVsSpatialModel);
 
-            if(dictionarySuggestions != null && !dictionarySuggestions.isEmpty()) {
-                ArrayList<SuggestedWordInfo> filteredSuggestions = new ArrayList<>();
+            if(dictionarySuggestions != null) {
                 for(int i=0; i<dictionarySuggestions.size(); i++) {
-                    boolean isSuggestionDomain = !dictionarySuggestions.get(i).mWord.contains("@");
-                    if(isSuggestionDomain == isTypingDomain) filteredSuggestions.add(dictionarySuggestions.get(i));
+                    SuggestedWordInfo suggestion = dictionarySuggestions.get(i);
+                    boolean isSuggestionDomain = !suggestion.mWord.contains("@");
+                    if(isSuggestionDomain != isTypingDomain) continue;
+                    if(isEmailKeyboard) {
+                        emailDictionarySuggestions.add(suggestion);
+                    } else {
+                        final String typedWord = composedData.mTypedWord;
+                        if (typedWord == null || typedWord.length() < 3
+                                || typedWord.indexOf('@') >= 0
+                                || suggestion.mWord.length() <= typedWord.length()
+                                || !suggestion.mWord.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
+                        emailDictionarySuggestions.add(suggestion);
+                    }
                 }
-
-                suggestionResults.addAll(filteredSuggestions);
-                if (null != suggestionResults.mRawSuggestions) {
-                    suggestionResults.mRawSuggestions.addAll(filteredSuggestions);
+            }
+            if(isEmailKeyboard) {
+                if(!emailDictionarySuggestions.isEmpty()) {
+                    suggestionResults.addAll(emailDictionarySuggestions);
+                    if (null != suggestionResults.mRawSuggestions) {
+                        suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
+                    }
+                    return suggestionResults;
+                } else {
+                    Log.d(TAG, "was null or empty: " + (dictionarySuggestions == null ? "null" : dictionarySuggestions.size() + " items"));
                 }
-                return suggestionResults;
-            } else {
-                Log.d(TAG, "was null or empty: " + (dictionarySuggestions == null ? "null" : dictionarySuggestions.size() + " items"));
             }
         }
 
@@ -917,6 +932,12 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 if (null != suggestionResults.mRawSuggestions) {
                     suggestionResults.mRawSuggestions.addAll(dictionarySuggestions);
                 }
+            }
+        }
+        if(!emailDictionarySuggestions.isEmpty()) {
+            suggestionResults.addAll(emailDictionarySuggestions);
+            if (null != suggestionResults.mRawSuggestions) {
+                suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
             }
         }
         return suggestionResults;

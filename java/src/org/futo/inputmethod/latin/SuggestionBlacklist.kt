@@ -49,6 +49,7 @@ class SuggestionBlacklist(val settings: Settings, val context: Context, val life
 
     fun isWordOk(word: String): Boolean {
         if(word in userBlacklistedWords) return false
+        if(word.indexOf('@') >= 0 && !isWholeEmailAddress(word)) return false
         if(shouldBlockWord(mode, word)) return false
         return true
     }
