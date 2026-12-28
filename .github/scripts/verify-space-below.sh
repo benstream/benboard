@@ -635,6 +635,18 @@ fi
 # Swipes from the bottom edge go to the system and type nothing. A fast swipe goes
 # home and resumes the launcher. A swipe up and hold opens the recents overview,
 # which sits over the app while its activity stays resumed, so accept either.
+wait_launcher_resumed() {
+  local label="$1"
+  for i in $(seq 1 20); do
+    if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+      echo "Launcher resumed for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 wait_system_took_swipe() {
   local label="$1" activity_dump window_dump
   for i in $(seq 1 20); do
