@@ -673,7 +673,7 @@ python3 "$UI" has_text "Found 13 phrases in dynamic.lm." 5 || fail "dynamic.lm p
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
 python3 "$UI" has_text "Skipped 3 words (punctuation, numbers or emoji)." 5 || fail "skipped word count not shown"
 python3 "$UI" has_text "Skipped 5 phrases (punctuation, numbers, emoji, more than 4 words or no count)." 5 || fail "skipped phrase count not shown"
-python3 "$UI" has_text "1 word is already in your dictionary." 5 || fail "duplicate word count not shown"
+python3 "$UI" has_text "1 word is in both files." 5 || fail "both-files word count not shown"
 screenshot "03-import-confirm"
 tap_text "Add 10 words and 8 phrases" 10 || fail "confirm button not found"
 python3 "$UI" has_text "Added 10 words." 30 || fail "added word count not shown"

@@ -4,6 +4,12 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
+## Unreleased
+
+### Fixed
+
+- The import screen no longer says words found in both `vocabulary.txt` and `dynamic.lm` are already in your dictionary. They now have their own count, such as "40 words are in both files.", on the confirm screen and after importing. What gets imported has not changed.
+
 ## 1.1.1
 
 ### Added
