@@ -632,12 +632,20 @@ if ! wait_keyboard_visible "after-ime-switcher"; then
   exit 1
 fi
 
-# Swipes from the bottom edge go to the system and type nothing.
-wait_launcher_resumed() {
-  local label="$1"
+# Swipes from the bottom edge go to the system and type nothing. A fast swipe goes
+# home and resumes the launcher. A swipe up and hold opens the recents overview,
+# which sits over the app while its activity stays resumed, so accept either.
+wait_system_took_swipe() {
+  local label="$1" activity_dump window_dump
   for i in $(seq 1 20); do
-    if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
+    activity_dump=$("$ADB" shell dumpsys activity activities 2>/dev/null)
+    if grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)' <<< "$activity_dump"; then
       echo "Launcher resumed for $label"
+      return 0
+    fi
+    window_dump=$("$ADB" shell dumpsys window windows 2>/dev/null)
+    if grep -q 'mRecentsAnimationController=' <<< "$window_dump"; then
+      echo "Recents overview is showing for $label"
       return 0
     fi
     sleep 0.5
@@ -649,7 +657,7 @@ check_swipe_types_nothing() {
   local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6"
   clear_text_box
   type_letter
-  local before after start_lines swipe_log
+  local before after start_lines swipe_log system_took_swipe=0
   before=$(read_text_box)
   start_lines=$(log_line_count)
   mark_step "$label"
@@ -663,8 +671,14 @@ check_swipe_types_nothing() {
     save_failure "$label"
     exit 1
   fi
-  if ! wait_launcher_resumed "$label"; then
-    echo "Bottom swipe $label did not leave the activity" >&2
+  if grep -q 'is stealing touch from' <<< "$swipe_log"; then
+    system_took_swipe=1
+  fi
+  if wait_system_took_swipe "$label"; then
+    system_took_swipe=1
+  fi
+  if [ "$system_took_swipe" != "1" ]; then
+    echo "Bottom swipe $label did not leave the activity or reach the system gesture monitor" >&2
     save_failure "$label"
     exit 1
   fi

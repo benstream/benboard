@@ -573,36 +573,63 @@ if [ "$POPUP_TEXT" != "!" ]; then
 fi
 fi
 
+type_hello() {
+  "$ADB" shell input tap 854 2691
+  "$ADB" shell input tap 350 2522
+  "$ADB" shell input tap 1286 2691
+  "$ADB" shell input tap 1286 2691
+  "$ADB" shell input tap 1214 2522
+  sleep 1
+}
+# A slow virtual phone can deliver the first move of a swipe more than the 167 ms
+# long-press timeout after the down event, turning the key under the finger into a
+# long press instead of a swipe. Retry only that dropped gesture, never a wrong word.
+letter_swipe_word() {
+  local label="$1" mode="$2" attempt start_lines swipe_log before after suffix ok
+  for attempt in 1 2 3; do
+    clear_text_box
+    if [ "$mode" = "after" ]; then
+      type_hello
+    fi
+    before=$(read_text_box)
+    start_lines=$(log_line_count)
+    mark_step "$label-$attempt"
+    "$ADB" shell input swipe 854 2691 1214 2522 120
+    sleep 2
+    check_alive "$label"
+    after=$(read_text_box)
+    echo "Letter swipe $label attempt $attempt: before=[$before] after=[$after]"
+    ok=0
+    if [ "$mode" = "empty" ]; then
+      if printf '%s' "$after" | grep -q '[A-Za-z]'; then ok=1; fi
+    else
+      suffix=${after#"$before"}
+      if [ "$after" != "$before" ] && [ "$suffix" != "$after" ] && printf '%s' "$suffix" | grep -q '[A-Za-z]'; then ok=1; fi
+    fi
+    if [ "$ok" = "1" ]; then
+      return 0
+    fi
+    swipe_log=$(log_since "$start_lines")
+    echo "$swipe_log" > "$OUT/$label-attempt$attempt-logcat.txt"
+    if ! grep -q 'KeyboardState: onEvent:' <<< "$swipe_log"; then
+      echo "Letter swipe $label did not insert a word and the keyboard did not take it as a key press: before=[$before] after=[$after]" >&2
+      save_failure "$label"
+      exit 1
+    fi
+    if [ "$attempt" = "3" ]; then
+      break
+    fi
+    echo "Letter swipe $label attempt $attempt was taken as a key press instead of a swipe; retrying the gesture" >&2
+  done
+  echo "Letter swipe $label did not insert a word after $attempt attempts: before=[$before] after=[$after]" >&2
+  save_failure "$label"
+  exit 1
+}
+
 if [ "$MODE" = "x86_64" ]; then
-clear_text_box
-mark_step "14-letter-swipe-empty"
-"$ADB" shell input swipe 854 2691 1214 2522 300
-sleep 2
-check_alive "letter-swipe-empty"
-EMPTY_WORD=$(read_text_box)
-if ! printf '%s' "$EMPTY_WORD" | grep -q '[A-Za-z]'; then
-  echo "Letter swipe in empty box did not insert a word: [$EMPTY_WORD]" >&2
-  save_failure "letter-swipe-empty"
-  exit 1
-fi
+letter_swipe_word "14-letter-swipe-empty" empty
 "$ADB" exec-out screencap -p > "$OUT/14-letter-swipe-word.png"
-"$ADB" shell input tap 854 2691
-"$ADB" shell input tap 350 2522
-"$ADB" shell input tap 1286 2691
-"$ADB" shell input tap 1286 2691
-"$ADB" shell input tap 1214 2522
-sleep 1
-BEFORE_WORD=$(read_text_box)
-mark_step "14-letter-swipe-after-text"
-"$ADB" shell input swipe 854 2691 1214 2522 300
-sleep 2
-check_alive "letter-swipe-after-text"
-AFTER_WORD=$(read_text_box)
-if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "$AFTER_WORD" | grep -q '[A-Za-z]'; then
-  echo "Letter swipe after text did not insert a word: before=[$BEFORE_WORD] after=[$AFTER_WORD]" >&2
-  save_failure "letter-swipe-after-text"
-  exit 1
-fi
+letter_swipe_word "14-letter-swipe-after-text" after
 
 quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
 quick_slide_visible "17-space-quick-slide" 774 3028 600 3028 notext
