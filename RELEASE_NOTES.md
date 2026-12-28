@@ -5,7 +5,7 @@ This is an update to benboard, an Android keyboard with a dark, SwiftKey-style l
 **If you have benboard 1.0, 1.0.1 or 1.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1) and [1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1).
 
 > [!IMPORTANT]
-> **If you already imported your SwiftKey files, remove that import first, then import again.** The import limits count what an earlier import already added, so if that import was trimmed to fit, the new phrases may not fit on top of it. Open **Settings > Text Prediction > Personal dictionary**, choose **Remove imported SwiftKey words and phrases**, then choose **Import SwiftKey words** and pick your files. Words and phrases you typed yourself stay.
+> **If you imported `dynamic.lm` in 1.1, remove that import first, then import again.** The import limits count what an earlier import already added, so if that import was trimmed to fit, the new phrases may not fit on top of it. Removing takes out the imported words too, so make sure you still have both SwiftKey files. Open **Settings > Text Prediction > Personal dictionary**, choose **Remove imported SwiftKey words and phrases**, then choose **Import SwiftKey words** and pick both files. Words and phrases you typed yourself stay.
 
 ## What's new
 
