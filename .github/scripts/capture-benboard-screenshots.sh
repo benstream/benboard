@@ -376,7 +376,7 @@ quick_slide_visible() {
   quick_slide "$1" "$2" "$3" "$4" "$5"
   check_keyboard_visible "$label"
   local step_log
-  step_log=$(read_log_since_marker "$start_marker" "$label")
+  step_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
   if grep -q 'Pilfer' <<< "$step_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
@@ -411,7 +411,7 @@ tap_and_require_log() {
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   local tap_log
-  tap_log=$(read_log_since_marker "$start_marker" "$label")
+  tap_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
   if grep -q 'Pilfer' <<< "$tap_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
@@ -642,7 +642,7 @@ letter_swipe_word() {
       echo "Letter swipe $label inserted no word: before=[$before] after=[$after]" >&2
       result="stop"
     fi
-    swipe_log=$(read_log_since_marker "$start_marker" "$label")
+    swipe_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
     echo "$swipe_log" > "$OUT/$label-attempt$attempt-logcat.txt"
     if [ "$result" = "stop" ]; then
       save_failure "$label"

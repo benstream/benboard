@@ -264,7 +264,7 @@ save_failure() {
   "$ADB" shell cat /sdcard/failure-window.xml > "$OUT/failure-$label-window.xml" 2>&1 || true
 }
 
-log_line_count() {
+new_log_marker() {
   local marker="BENBOARD_MARK_$$_${RANDOM}"
   "$ADB" shell log -t BENBOARD_LOG "$marker" >/dev/null 2>&1 || true
   printf '%s' "$marker"
@@ -331,12 +331,12 @@ expect_space() {
   type_letter
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
@@ -378,12 +378,12 @@ expect_char() {
   type_letter
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
@@ -405,12 +405,12 @@ expect_no_space() {
   type_letter
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
@@ -437,12 +437,12 @@ expect_123_key() {
   type_letter
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   if ! grep -q 'kind=Symbols' <<< "$tap_log"; then
     echo "Expected the 123 key to switch to Symbols after $label" >&2
@@ -471,12 +471,12 @@ expect_not_space() {
   type_letter
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
     echo "Keyboard hidden after $label" >&2
@@ -509,11 +509,11 @@ expect_not_space "11-gap-below-enter" "$ENTER_X" "$GAP_Y"
 clear_text_box
 type_letter
 BEFORE_EMOJI=$(read_text_box)
-START_EMOJI_OPEN=$(log_line_count)
+START_EMOJI_OPEN=$(new_log_marker)
 mark_step "12-emoji-panel-open"
 "$ADB" shell input tap "$EMOJI_X" "$BOTTOM_ROW_Y"
 sleep 1
-EMOJI_OPEN_LOG=$(log_since "$START_EMOJI_OPEN")
+EMOJI_OPEN_LOG=$(log_since "$START_EMOJI_OPEN") || exit 1
 echo "$EMOJI_OPEN_LOG" > "$OUT/12-emoji-panel-open-logcat.txt"
 if ! grep -q 'KeyboardState: onPressKey' <<< "$EMOJI_OPEN_LOG"; then
   echo "Emoji key was not pressed" >&2
@@ -521,12 +521,12 @@ if ! grep -q 'KeyboardState: onPressKey' <<< "$EMOJI_OPEN_LOG"; then
   exit 1
 fi
 "$ADB" exec-out screencap -p > "$OUT/12-emoji-panel-open.png"
-START_EMOJI_STRIP=$(log_line_count)
+START_EMOJI_STRIP=$(new_log_marker)
 mark_step "12-emoji-panel-strip"
 "$ADB" shell input tap "$SPACE_X" "$STRIP_Y"
 sleep 1
 AFTER_EMOJI=$(read_text_box)
-EMOJI_STRIP_LOG=$(log_since "$START_EMOJI_STRIP")
+EMOJI_STRIP_LOG=$(log_since "$START_EMOJI_STRIP") || exit 1
 echo "$EMOJI_STRIP_LOG" > "$OUT/12-emoji-panel-strip-logcat.txt"
 "$ADB" exec-out screencap -p > "$OUT/12-emoji-panel-strip.png"
 if grep -q 'KeyboardState: onPressKey' <<< "$EMOJI_STRIP_LOG"; then
@@ -561,7 +561,7 @@ expect_held_letter_then_space() {
   clear_text_box
   local before after start_lines tap_log
   before=$(read_text_box)
-  start_lines=$(log_line_count)
+  start_lines=$(new_log_marker)
   mark_step "$label"
   local x1=$((LETTER_X * 32767 / SCREEN_W))
   local y1=$((LETTER_Y * 32767 / SCREEN_H))
@@ -585,7 +585,7 @@ expect_held_letter_then_space() {
   fi
   sleep 1
   after=$(read_text_box)
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(log_since "$start_lines") || exit 1
   echo "$tap_log" > "$OUT/$label-logcat.txt"
   "$ADB" exec-out screencap -p > "$OUT/$label.png"
   if ! "$ADB" shell dumpsys input_method 2>/dev/null | grep -Eq 'mInputShown=true'; then
@@ -695,11 +695,11 @@ check_swipe_types_nothing() {
     clear_text_box
     type_letter
     before=$(read_text_box)
-    start_lines=$(log_line_count)
+    start_lines=$(new_log_marker)
     mark_step "$label"
     "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$duration"
     sleep 2
-    swipe_log=$(log_since "$start_lines")
+    swipe_log=$(log_since "$start_lines") || exit 1
     echo "$swipe_log" > "$OUT/$label-logcat.txt"
     "$ADB" exec-out screencap -p > "$OUT/$label.png"
     if grep -q 'KeyboardState: onPressKey' <<< "$swipe_log"; then
@@ -812,11 +812,11 @@ expect_char "19-three-button-gap-below-period" "$PERIOD_X" "$GAP_Y" ". "
 clear_text_box
 type_letter
 BEFORE_3BUTTON=$(read_text_box)
-START_3BUTTON=$(log_line_count)
+START_3BUTTON=$(new_log_marker)
 mark_step "20-three-button-home"
 "$ADB" shell input tap 720 3036
 sleep 2
-LOG_3BUTTON=$(log_since "$START_3BUTTON")
+LOG_3BUTTON=$(log_since "$START_3BUTTON") || exit 1
 echo "$LOG_3BUTTON" > "$OUT/20-three-button-home-logcat.txt"
 "$ADB" exec-out screencap -p > "$OUT/20-three-button-home.png"
 if grep -q 'KeyboardState: onPressKey' <<< "$LOG_3BUTTON"; then
