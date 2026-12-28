@@ -10,7 +10,11 @@ fun isWholeEmailAddress(text: String): Boolean {
 fun emailWordToLearn(chosenWord: String, textBeforeCursor: CharSequence?): String? {
     if (chosenWord.indexOf('@') < 0) return null
     var text = textBeforeCursor?.toString() ?: chosenWord
-    if (!text.endsWith(chosenWord)) text = chosenWord
+    val end = text.length
+    val start = end - chosenWord.length
+    if (start < 0 || !text.regionMatches(start, chosenWord, 0, chosenWord.length, ignoreCase = true)) {
+        text = chosenWord
+    }
     var tokenStart = text.length - chosenWord.length
     while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) {
         tokenStart--
