@@ -871,6 +871,10 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                     if(isEmailKeyboard) {
                         emailDictionarySuggestions.add(suggestion);
                     } else {
+                        final String typedWord = composedData.mTypedWord;
+                        if (typedWord == null || typedWord.isEmpty()
+                                || suggestion.mWord.length() <= typedWord.length()
+                                || !suggestion.mWord.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
                         emailDictionarySuggestions.add(new SuggestedWordInfo(
                                 suggestion.mWord, suggestion.mPrevWordsContext,
                                 SuggestedWordInfo.MAX_SCORE - 1, suggestion.mKindAndFlags,

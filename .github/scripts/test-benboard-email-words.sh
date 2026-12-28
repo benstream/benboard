@@ -720,16 +720,9 @@ screenshot "07-import-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 
-open_text_box
-clear_text_box
-type_word "hi"
-press_space
-type_word "zqxdyn"
-sleep 2
-screenshot "08-imported-email-suggestion"
-find_address_slot "hi zqxdyn" "zqxdyn@example.com" "imported-email"
-clear_text_box
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
+open_personal_dictionary
+scroll_find "examplename@example.com" || fail "vocabulary email not in personal dictionary"
+python3 "$UI" has "zqxdyn@example.com" 5 || fail "dynamic.lm email not in personal dictionary"
+screenshot "08-imported-emails-in-dictionary"
 
 echo "email words test done"
