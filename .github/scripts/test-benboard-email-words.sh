@@ -593,32 +593,46 @@ type_word "examplen"
 sleep 2
 screenshot "02-normal-suggest-side-slot"
 check_side_email "hi examplen" "examplename@example.com" "normal"
-# Pressing space must keep the typed letters, not insert the address.
+# Remember a second address with a unique prefix so normal autocorrect cannot mask the space test.
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+open_text_box
 clear_text_box
 type_word "hi"
 press_space
-type_word "examplen"
+type_email_parts "qzxemail" "example" "com"
+press_space
+QZX_TYPED=$(read_text_box)
+echo "typed address with unique prefix: [$QZX_TYPED]"
+printf '%s' "$QZX_TYPED" | grep -Fq "qzxemail@example.com" || fail "qzxemail address was not typed: [$QZX_TYPED]"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 8
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "qzxem"
+sleep 2
 screenshot "02a-normal-before-space"
 press_space
 sleep 0.5
 AFTER_SPACE=$(read_text_box)
-echo "after space with examplen: [$AFTER_SPACE]"
-printf '%s' "$AFTER_SPACE" | grep -Fq "examplen" || fail "typed word lost after space: [$AFTER_SPACE]"
-if printf '%s' "$AFTER_SPACE" | grep -Fq "examplename@example.com"; then
+echo "after space with qzxem: [$AFTER_SPACE]"
+printf '%s' "$AFTER_SPACE" | grep -Fq "qzxem" || fail "typed word lost after space: [$AFTER_SPACE]"
+if printf '%s' "$AFTER_SPACE" | grep -Fq "qzxemail@example.com"; then
   fail "pressing space inserted the email address: [$AFTER_SPACE]"
 fi
 screenshot "02b-normal-after-space-keeps-typed"
-# A full stop must also keep the typed letters.
 clear_text_box
 type_word "hi"
 press_space
-type_word "examplen"
+type_word "qzxem"
 tap_period
 sleep 0.5
 AFTER_PERIOD=$(read_text_box)
-echo "after full stop with examplen: [$AFTER_PERIOD]"
-printf '%s' "$AFTER_PERIOD" | grep -Fq "examplen." || fail "typed word lost after full stop: [$AFTER_PERIOD]"
-if printf '%s' "$AFTER_PERIOD" | grep -Fq "examplename@example.com"; then
+echo "after full stop with qzxem: [$AFTER_PERIOD]"
+printf '%s' "$AFTER_PERIOD" | grep -Fq "qzxem." || fail "typed word lost after full stop: [$AFTER_PERIOD]"
+if printf '%s' "$AFTER_PERIOD" | grep -Fq "qzxemail@example.com"; then
   fail "pressing full stop inserted the email address: [$AFTER_PERIOD]"
 fi
 # The address only shows after at least 3 typed letters.
@@ -881,5 +895,18 @@ sleep 1
 python3 "$UI" has "examplename@example.com" 10 || fail "vocabulary email not in personal dictionary"
 python3 "$UI" has "zqxdyn@example.com" 5 || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
+"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+sleep 2
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "zqxdyn"
+sleep 2
+screenshot "09-imported-email-side-slot"
+check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
 
 echo "email words test done"
