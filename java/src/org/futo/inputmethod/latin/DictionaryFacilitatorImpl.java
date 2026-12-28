@@ -865,8 +865,18 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
             if(dictionarySuggestions != null) {
                 for(int i=0; i<dictionarySuggestions.size(); i++) {
-                    boolean isSuggestionDomain = !dictionarySuggestions.get(i).mWord.contains("@");
-                    if(isSuggestionDomain == isTypingDomain) emailDictionarySuggestions.add(dictionarySuggestions.get(i));
+                    SuggestedWordInfo suggestion = dictionarySuggestions.get(i);
+                    boolean isSuggestionDomain = !suggestion.mWord.contains("@");
+                    if(isSuggestionDomain != isTypingDomain) continue;
+                    if(isEmailKeyboard) {
+                        emailDictionarySuggestions.add(suggestion);
+                    } else {
+                        emailDictionarySuggestions.add(new SuggestedWordInfo(
+                                suggestion.mWord, suggestion.mPrevWordsContext,
+                                SuggestedWordInfo.MAX_SCORE - 1, suggestion.mKindAndFlags,
+                                suggestion.mSourceDict, suggestion.mIndexOfTouchPointOfSecondWord,
+                                suggestion.mAutoCommitFirstWordConfidence));
+                    }
                 }
             }
             if(isEmailKeyboard) {
