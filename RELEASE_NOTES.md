@@ -1,18 +1,22 @@
-This is a small update to benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation. It makes dictation more reliable and importing files easier.
+This is an update to benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation. It brings the phrases SwiftKey learned from you into next-word predictions.
 
 **benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/).** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-**If you have benboard 1.0,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay.
-
-## What's fixed
-
-- **More reliable dictation.** Live dictation is much less likely to replace words it got right with a short phrase you didn't say.
-- **`vocabulary.txt` is no longer grayed out.** You can now pick SwiftKey's word list in **Settings > Languages & Models > Import resource file**, as well as in **Personal dictionary**.
-- **Clearer import messages.** If benboard can't use a file, it now tells you which kinds it can import.
+**If you have benboard 1.0 or 1.0.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1).
 
 ## What's new
 
-- **More room to tap space.** Tapping the empty bar under the keyboard, anywhere from the comma to the period, now types a space. This works on phones that leave that bar to the keyboard, such as those with standard Android 13 or later and gesture navigation. Samsung phones normally keep that bar for the system. If you use swipe gestures, you may be able to free it: open **Settings > General management > Keyboard** and turn off **Show input method button on navigation bar** and **Show button to hide keyboard**. The names can differ between One UI versions. With those buttons gone, swipe back to hide the keyboard.
+- **SwiftKey phrases.** **Import SwiftKey words** now takes `vocabulary.txt` and `dynamic.lm` together. `dynamic.lm` adds the phrases of two to four words that SwiftKey learned, and they can show up in next-word predictions. Either file works on its own, and the screen says what the other would add.
+- **It keeps learning.** Imported phrases are a starting point. benboard keeps learning from your typing, so the phrases you use get stronger and new ones are added.
+- **Take it back out.** **Undo import** takes out everything you've imported from SwiftKey for that language, including earlier imports. **Remove imported SwiftKey words and phrases** does the same for every language. Words and phrases you typed yourself are kept.
+
+### Importing your files
+
+If you back up SwiftKey to OneDrive, both files are usually under **Apps > SwiftKey**. Copy them to your phone, then open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick them. The files are read on your phone; nothing is uploaded.
+
+Large files are trimmed to fit benboard's dictionary, and the screen says how many phrases were left out. A file over 32 MB is refused with a message.
+
+A large import can push out some of the oldest words benboard has learned from you, so export a backup first in **Settings > Miscellaneous > Export configuration**. If you import that backup later, it replaces everything in benboard, including anything added since.
 
 The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 
@@ -30,7 +34,7 @@ There are no automatic updates. When a new version comes out, download it from t
 
 ## Moving from a test build
 
-Test builds are signed with a different key from releases, so you have to uninstall yours first. That deletes its settings, clipboard history, and learned words, so back them up before you start. If you have benboard 1.0, skip this section.
+Test builds are signed with a different key from releases, so you have to uninstall yours first. That deletes its settings, clipboard history, and learned words, so back them up before you start. If you have benboard 1.0 or 1.0.1, skip this section.
 
 1. In the test build, open **Settings > Miscellaneous > Export configuration** and save the backup file.
 2. Uninstall the test build.
