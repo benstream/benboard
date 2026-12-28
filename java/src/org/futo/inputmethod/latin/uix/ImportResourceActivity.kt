@@ -678,6 +678,7 @@ sealed class SwiftKeyImportState {
         val phrasesAdded: Int,
         val phrasesFailed: Int,
         val alreadyPresentWords: Int,
+        val wordsInBothFiles: Int,
         val alreadyImportedPhrases: Int,
         val wordParse: SwiftKeyWordListParseResult?,
         val hasModelFile: Boolean,
@@ -869,6 +870,16 @@ fun SwiftKeyImportScreen(
                     skippedPhraseReasons = state.phrasePlan.skippedPhraseReasons,
                     leftOutPhrases = state.phrasePlan.leftOutPhrases
                 )
+                if (state.wordPlan.inBothFiles > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_words_both_files,
+                            state.wordPlan.inBothFiles,
+                            state.wordPlan.inBothFiles
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
                 if (state.wordPlan.alreadyPresent > 0) {
                     Text(
                         pluralStringResource(
@@ -984,6 +995,16 @@ fun SwiftKeyImportScreen(
                     skippedPhraseReasons = state.skippedPhraseReasons,
                     leftOutPhrases = state.leftOutPhrases
                 )
+                if (state.wordsInBothFiles > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.swiftkey_import_words_both_files,
+                            state.wordsInBothFiles,
+                            state.wordsInBothFiles
+                        ),
+                        modifier = Modifier.padding(16.dp, 8.dp)
+                    )
+                }
                 if (state.alreadyPresentWords > 0) {
                     Text(
                         pluralStringResource(
@@ -1594,6 +1615,7 @@ class ImportResourceActivity : ComponentActivity() {
                     phrasesAdded = outcome.phrasesAdded,
                     phrasesFailed = outcome.phrasesFailed,
                     alreadyPresentWords = state.wordPlan.alreadyPresent,
+                    wordsInBothFiles = state.wordPlan.inBothFiles,
                     alreadyImportedPhrases = state.phrasePlan.alreadyImportedPhrases,
                     wordParse = state.wordParse,
                     hasModelFile = state.hasModelFile,

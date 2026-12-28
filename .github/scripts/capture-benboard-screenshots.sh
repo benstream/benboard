@@ -137,6 +137,7 @@ if [ "$BOOTED" != "1" ]; then
   exit 1
 fi
 sleep 5
+"$ADB" logcat -G 16M >/dev/null 2>&1 || true
 
 "$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
 "$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
@@ -330,12 +331,26 @@ check_keyboard_visible() {
     exit 1
   fi
 }
-log_line_count() {
-  "$ADB" logcat -d -v threadtime 2>/dev/null | wc -l | tr -d ' \r'
+new_log_marker() {
+  local marker="BENBOARD_MARK_${1}_$$_${RANDOM}"
+  "$ADB" shell log -t BENBOARD_LOG "$marker" >/dev/null 2>&1 || true
+  printf '%s' "$marker"
 }
-log_since() {
-  local start="$1"
-  "$ADB" logcat -d -v threadtime 2>/dev/null | tail -n +$((start + 1))
+log_after_marker() {
+  "$ADB" logcat -d -v threadtime 2>/dev/null | awk -v marker="$1" '
+    index($0, marker) > 0 { found = 1; buf = ""; next }
+    found { buf = buf $0 "\n" }
+    END { if (!found) exit 2; printf "%s", buf }
+  '
+}
+read_log_since_marker() {
+  local marker="$1" label="$2" out
+  if ! out=$(log_after_marker "$marker"); then
+    echo "Log marker missing after $label; the log was incomplete" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  printf '%s' "$out"
 }
 quick_slide() {
   local label="$1"
@@ -352,8 +367,8 @@ quick_slide() {
 quick_slide_visible() {
   local label="$1"
   local text_check="${6:-1}"
-  local start_lines
-  start_lines=$(log_line_count)
+  local start_marker
+  start_marker=$(new_log_marker "quick-$label")
   local before_text=""
   if [ "$RELEASE_VARIANT" = "1" ]; then
     before_text=$(read_text_box)
@@ -361,7 +376,7 @@ quick_slide_visible() {
   quick_slide "$1" "$2" "$3" "$4" "$5"
   check_keyboard_visible "$label"
   local step_log
-  step_log=$(log_since "$start_lines")
+  step_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
   if grep -q 'Pilfer' <<< "$step_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
@@ -391,12 +406,12 @@ tap_and_require_log() {
   local x="$2"
   local y="$3"
   local pattern="$4"
-  local start_lines
-  start_lines=$(log_line_count)
+  local start_marker
+  start_marker=$(new_log_marker "tap-$label")
   "$ADB" shell input tap "$x" "$y"
   sleep 1
   local tap_log
-  tap_log=$(log_since "$start_lines")
+  tap_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
   if grep -q 'Pilfer' <<< "$tap_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
@@ -590,14 +605,14 @@ letter_count() {
 # that dropped gesture, never a wrong word. Works in release builds too, which do
 # not log KeyboardState.
 letter_swipe_word() {
-  local label="$1" mode="$2" attempt start_lines swipe_log before after new result
+  local label="$1" mode="$2" attempt start_marker swipe_log before after new result
   for attempt in 1 2 3; do
     clear_text_box
     if [ "$mode" = "after" ]; then
       type_hello
     fi
     before=$(read_text_box)
-    start_lines=$(log_line_count)
+    start_marker=$(new_log_marker "swipe-$label-$attempt")
     mark_step "$label-$attempt"
     "$ADB" shell input swipe 854 2691 1214 2522 120
     sleep 2
@@ -610,7 +625,10 @@ letter_swipe_word() {
       new=${after#"$before"}
     fi
     result="fail"
-    if [ "$mode" = "after" ] && [ "$after" = "$before" -o "$new" = "$after" ]; then
+    if [ "$after" = "$before" ]; then
+      echo "Letter swipe $label inserted nothing: before=[$before] after=[$after]" >&2
+      result="stop"
+    elif [ "$mode" = "after" ] && [ "$new" = "$after" ]; then
       echo "Letter swipe $label did not keep the existing text: before=[$before] after=[$after]" >&2
       result="stop"
     elif [ -z "$new" ]; then
@@ -624,7 +642,7 @@ letter_swipe_word() {
       echo "Letter swipe $label inserted no word: before=[$before] after=[$after]" >&2
       result="stop"
     fi
-    swipe_log=$(log_since "$start_lines")
+    swipe_log=$(read_log_since_marker "$start_marker" "$label") || exit 1
     echo "$swipe_log" > "$OUT/$label-attempt$attempt-logcat.txt"
     if [ "$result" = "stop" ]; then
       save_failure "$label"
