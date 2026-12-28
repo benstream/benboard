@@ -678,10 +678,10 @@ wait_activity_resumed() {
 }
 
 check_swipe_types_nothing() {
-  local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6"
+  local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6" allow_recents="$7"
   clear_text_box
   type_letter
-  local before after start_lines swipe_log system_took_swipe=0
+  local before after start_lines swipe_log
   before=$(read_text_box)
   start_lines=$(log_line_count)
   mark_step "$label"
@@ -695,16 +695,23 @@ check_swipe_types_nothing() {
     save_failure "$label"
     exit 1
   fi
-  if grep -q 'is stealing touch from' <<< "$swipe_log"; then
-    system_took_swipe=1
-  fi
-  if wait_system_took_swipe "$label"; then
-    system_took_swipe=1
-  fi
-  if [ "$system_took_swipe" != "1" ]; then
-    echo "Bottom swipe $label did not leave the activity or reach the system gesture monitor" >&2
+  if ! grep -q 'is stealing touch from' <<< "$swipe_log"; then
+    echo "Bottom swipe $label did not reach the system gesture monitor" >&2
     save_failure "$label"
     exit 1
+  fi
+  if [ "$allow_recents" = "1" ]; then
+    if ! wait_system_took_swipe "$label"; then
+      echo "Bottom swipe $label did not leave the activity" >&2
+      save_failure "$label"
+      exit 1
+    fi
+  else
+    if ! wait_launcher_resumed "$label"; then
+      echo "Bottom swipe $label did not go home" >&2
+      save_failure "$label"
+      exit 1
+    fi
   fi
   # The recents overview can sit over the app after a swipe up and hold; go home to
   # close it before starting the activity again.
@@ -737,8 +744,8 @@ check_swipe_types_nothing() {
   echo "$label: no space typed (before=[$before] after=[$after])"
 }
 
-check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200
-check_swipe_types_nothing "16-app-switch-swipe" 720 3100 720 1700 1500
+check_swipe_types_nothing "15-home-swipe" 720 3100 720 1000 200 0
+check_swipe_types_nothing "16-app-switch-swipe" 720 3100 720 1700 1500 1
 
 # Three-button navigation: the system buttons stay below the keyboard and the gap inside the
 # keyboard view still types the key above it.

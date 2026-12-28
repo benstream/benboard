@@ -581,11 +581,16 @@ type_hello() {
   "$ADB" shell input tap 1214 2522
   sleep 1
 }
+letter_count() {
+  printf '%s' "$1" | grep -o '[A-Za-z]' | wc -l | tr -d ' '
+}
 # A slow virtual phone can deliver the first move of a swipe more than the 167 ms
 # long-press timeout after the down event, turning the key under the finger into a
-# long press instead of a swipe. Retry only that dropped gesture, never a wrong word.
+# long press instead of a swipe. That adds exactly one character, so retry only
+# that dropped gesture, never a wrong word. Works in release builds too, which do
+# not log KeyboardState.
 letter_swipe_word() {
-  local label="$1" mode="$2" attempt start_lines swipe_log before after suffix ok
+  local label="$1" mode="$2" attempt start_lines swipe_log before after new result
   for attempt in 1 2 3; do
     clear_text_box
     if [ "$mode" = "after" ]; then
@@ -599,27 +604,36 @@ letter_swipe_word() {
     check_alive "$label"
     after=$(read_text_box)
     echo "Letter swipe $label attempt $attempt: before=[$before] after=[$after]"
-    ok=0
     if [ "$mode" = "empty" ]; then
-      if printf '%s' "$after" | grep -q '[A-Za-z]'; then ok=1; fi
+      new="$after"
     else
-      suffix=${after#"$before"}
-      if [ "$after" != "$before" ] && [ "$suffix" != "$after" ] && printf '%s' "$suffix" | grep -q '[A-Za-z]'; then ok=1; fi
+      new=${after#"$before"}
     fi
-    if [ "$ok" = "1" ]; then
+    result="fail"
+    if [ "$mode" = "after" ] && [ "$after" = "$before" -o "$new" = "$after" ]; then
+      echo "Letter swipe $label did not keep the existing text: before=[$before] after=[$after]" >&2
+      result="stop"
+    elif [ -z "$new" ]; then
+      echo "Letter swipe $label inserted nothing: before=[$before] after=[$after]" >&2
+      result="stop"
+    elif [ "${#new}" -eq 1 ]; then
+      result="retry"
+    elif [ "$(letter_count "$new")" -ge 2 ]; then
       return 0
+    else
+      echo "Letter swipe $label inserted no word: before=[$before] after=[$after]" >&2
+      result="stop"
     fi
     swipe_log=$(log_since "$start_lines")
     echo "$swipe_log" > "$OUT/$label-attempt$attempt-logcat.txt"
-    if ! grep -q 'KeyboardState: onEvent:' <<< "$swipe_log"; then
-      echo "Letter swipe $label did not insert a word and the keyboard did not take it as a key press: before=[$before] after=[$after]" >&2
+    if [ "$result" = "stop" ]; then
       save_failure "$label"
       exit 1
     fi
     if [ "$attempt" = "3" ]; then
       break
     fi
-    echo "Letter swipe $label attempt $attempt was taken as a key press instead of a swipe; retrying the gesture" >&2
+    echo "::warning::Letter swipe $label attempt $attempt added one character instead of a word (before=[$before] after=[$after]); retrying the gesture" >&2
   done
   echo "Letter swipe $label did not insert a word after $attempt attempts: before=[$before] after=[$after]" >&2
   save_failure "$label"
