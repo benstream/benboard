@@ -20,6 +20,7 @@ class SwiftKeyImportProgressTest {
         phrasesAdded = 4,
         phrasesFailed = 0,
         alreadyPresentWords = 0,
+        wordsInBothFiles = 0,
         alreadyImportedPhrases = 0,
         wordParse = null,
         hasModelFile = true,
