@@ -22,6 +22,37 @@ class EmailAddressTest {
     }
 
     @Test
+    fun stripsOpeningPunctuationAndMailtoFromTheAddress() {
+        assertEquals(
+            "first.last@example.com",
+            emailWordToLearn("last@example.com", "(first.last@example.com")
+        )
+        assertEquals(
+            "first.last@example.com",
+            emailWordToLearn("last@example.com", "<first.last@example.com")
+        )
+        assertEquals(
+            "first.last@example.com",
+            emailWordToLearn("last@example.com", "\"first.last@example.com")
+        )
+        assertEquals(
+            "first.last@example.com",
+            emailWordToLearn("last@example.com", "mailto:first.last@example.com")
+        )
+        assertEquals(
+            "name@example.com",
+            emailWordToLearn("name@example.com", "(name@example.com")
+        )
+    }
+
+    @Test
+    fun learnsNothingWhenTheTextBeforeCursorIsMissingOrDoesNotEndWithTheWord() {
+        assertNull(emailWordToLearn("name@example.com", null))
+        assertNull(emailWordToLearn("name@example.com", ""))
+        assertNull(emailWordToLearn("name@example.com", "Hi other@example.com"))
+    }
+
+    @Test
     fun skipsFragmentAfterAnAutomaticFullStopAndSpace() {
         assertNull(emailWordToLearn("last@example.com", "First. Last@example.com"))
     }

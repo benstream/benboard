@@ -9,29 +9,23 @@ fun isWholeEmailAddress(text: String): Boolean {
 
 fun emailWordToLearn(chosenWord: String, textBeforeCursor: CharSequence?): String? {
     if (chosenWord.indexOf('@') < 0) return null
-    var text = textBeforeCursor?.toString() ?: chosenWord
-    val end = text.length
-    val start = end - chosenWord.length
-    if (start < 0 || !text.regionMatches(start, chosenWord, 0, chosenWord.length, ignoreCase = true)) {
-        text = chosenWord
+    val text = textBeforeCursor?.toString() ?: return null
+    val suffixStart = text.length - chosenWord.length
+    if (suffixStart < 0 || !text.regionMatches(suffixStart, chosenWord, 0, chosenWord.length, ignoreCase = true)) {
+        return null
     }
-    var tokenStart = text.length - chosenWord.length
+    var tokenStart = suffixStart
     while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) {
         tokenStart--
     }
-    var token = text.substring(tokenStart)
-    if (token.endsWith('.')) {
-        val withoutFinalDot = token.dropLast(1)
-        if (isWholeEmailAddress(withoutFinalDot)) token = withoutFinalDot
-    }
-    if (!isWholeEmailAddress(token)) {
-        val withoutFinalDot = if (chosenWord.endsWith('.')) chosenWord.dropLast(1) else chosenWord
-        if (!isWholeEmailAddress(withoutFinalDot)) return null
-        token = withoutFinalDot
-        tokenStart = text.length - chosenWord.length
-    }
     if (tokenStart >= 2 && text[tokenStart - 1] == ' ' && text[tokenStart - 2] == '.') return null
-    return token
+    var token = text.substring(tokenStart)
+    while (token.isNotEmpty() && token[0] in "([<{\"'") {
+        token = token.substring(1)
+    }
+    if (token.startsWith("mailto:", ignoreCase = true)) token = token.substring(7)
+    if (token.endsWith('.') && isWholeEmailAddress(token.dropLast(1))) token = token.dropLast(1)
+    return if (isWholeEmailAddress(token)) token else null
 }
 
 fun isEmailAddressInProgress(text: String): Boolean {
