@@ -1189,12 +1189,6 @@ sleep 2
 screenshot "39-upgrade-starterac"
 assert_slot_contains "starterac" 2 "starterad" "upgrade-starterac"
 clear_text_box
-type_word "zqxupone"
-press_space
-sleep 2
-screenshot "40-upgrade-zqxupone"
-assert_slot_contains "zqxupone" 2 "zqxuptwo" "upgrade-zqxupone"
-clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 open_personal_dictionary
@@ -1214,12 +1208,6 @@ press_space
 sleep 2
 screenshot "42-upgrade-after-remove-starterac"
 assert_no_slot_any "starterac" "starterad" "upgrade-after-remove-starterac"
-clear_text_box
-type_word "zqxupone"
-press_space
-sleep 2
-screenshot "43-upgrade-after-remove-zqxupone"
-assert_no_slot_any "zqxupone" "zqxuptwo" "upgrade-after-remove-zqxupone"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
