@@ -115,6 +115,7 @@ if [ "$BOOTED" != "1" ]; then
   exit 1
 fi
 sleep 5
+"$ADB" logcat -G 16M >/dev/null 2>&1 || true
 
 "$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
 "$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
@@ -358,6 +359,61 @@ type_word() {
 press_space() {
   "$ADB" shell input tap 720 3028
   sleep 0.4
+}
+
+log_mark() {
+  "$ADB" shell log -t BENBOARD_LOG "$1" >/dev/null 2>&1 || true
+}
+
+log_after_marker() {
+  "$ADB" logcat -d -v threadtime 2>/dev/null | awk -v marker="$1" '
+    index($0, marker) > 0 { found = 1; buf = ""; next }
+    found { buf = buf $0 "\n" }
+    END { if (!found) exit 2; printf "%s", buf }
+  '
+}
+
+type_round_phrase() {
+  local word
+  clear_text_box
+  for word in "$@"; do
+    type_word "$word"
+    press_space
+  done
+}
+
+# A slow virtual phone can make the text box answer a key in more than 200 ms, and
+# benboard then pauses learning for 10 minutes. Opening the text box again ends that
+# pause, so type the same round again only when the log shows learning was skipped.
+learning_round() {
+  local label="$1"
+  shift
+  local attempt marker round_log presses
+  for attempt in 1 2 3; do
+    marker="BENBOARD_ROUND_${label}_attempt${attempt}_$$_${RANDOM}"
+    log_mark "$marker"
+    "$@"
+    sleep 1
+    if ! round_log=$(log_after_marker "$marker"); then
+      fail "the log was incomplete for $label attempt $attempt: marker missing"
+    fi
+    echo "$round_log" > "$OUT/$label-attempt$attempt-logcat.txt"
+    presses=$(grep -c 'KeyboardState: onPressKey' <<< "$round_log" || true)
+    if [ "$presses" -eq 0 ]; then
+      fail "the log was incomplete for $label attempt $attempt: no KeyboardState: onPressKey lines"
+    fi
+    echo "Learning round $label attempt $attempt: $presses key presses in the log"
+    if ! grep -q 'Skipping learning due to slow InputConnection' <<< "$round_log"; then
+      return 0
+    fi
+    if [ "$attempt" = "3" ]; then
+      fail "learning was paused for $label after 3 tries (Skipping learning due to slow InputConnection)"
+    fi
+    echo "::warning::Learning was skipped during $label attempt $attempt; reopening the text box and retrying this round" >&2
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+    open_text_box
+  done
 }
 
 open_text_box() {
@@ -673,7 +729,7 @@ python3 "$UI" has_text "Found 13 phrases in dynamic.lm." 5 || fail "dynamic.lm p
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
 python3 "$UI" has_text "Skipped 3 words (punctuation, numbers or emoji)." 5 || fail "skipped word count not shown"
 python3 "$UI" has_text "Skipped 5 phrases (punctuation, numbers, emoji, more than 4 words or no count)." 5 || fail "skipped phrase count not shown"
-python3 "$UI" has_text "1 word is already in your dictionary." 5 || fail "duplicate word count not shown"
+python3 "$UI" has_text "1 word is in both files." 5 || fail "both-files word count not shown"
 screenshot "03-import-confirm"
 tap_text "Add 10 words and 8 phrases" 10 || fail "confirm button not found"
 python3 "$UI" has_text "Added 10 words." 30 || fail "added word count not shown"
@@ -717,13 +773,7 @@ clear_text_box
 set_autocorrection true
 open_text_box
 for i in 1 2 3; do
-  clear_text_box
-  type_word "zqxwordone"
-  press_space
-  type_word "zqxgamma"
-  press_space
-  type_word "zqxdelta"
-  press_space
+  learning_round "typing-phrase-$i" type_round_phrase zqxwordone zqxgamma zqxdelta
 done
 sleep 1
 TYPED_PHRASE=$(read_text_box)
@@ -885,26 +935,10 @@ sleep 1
 set_autocorrection true
 open_text_box
 for i in 1 2 3 4 5 6 7 8; do
-  clear_text_box
-  type_word "zqxwordone"
-  press_space
-  type_word "zqxe"
-  press_space
-  type_word "zqxb"
-  press_space
-  type_word "zqxd"
-  press_space
+  learning_round "undo-qxe-$i" type_round_phrase zqxwordone zqxe zqxb zqxd
 done
 for i in 1 2 3; do
-  clear_text_box
-  type_word "zqxwordone"
-  press_space
-  type_word "zqxa"
-  press_space
-  type_word "zqxb"
-  press_space
-  type_word "zqxc"
-  press_space
+  learning_round "undo-qxa-$i" type_round_phrase zqxwordone zqxa zqxb zqxc
 done
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
@@ -950,11 +984,7 @@ sleep 1
 set_autocorrection true
 open_text_box
 for i in 1 2 3 4 5; do
-  clear_text_box
-  type_word "hello"
-  press_space
-  type_word "world"
-  press_space
+  learning_round "typed-word-full-$i" type_round_phrase hello world
 done
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
@@ -1033,26 +1063,10 @@ sleep 1
 set_autocorrection true
 open_text_box
 for i in 1 2 3 4 5 6 7 8; do
-  clear_text_box
-  type_word "hello"
-  press_space
-  type_word "zqxe"
-  press_space
-  type_word "zqxb"
-  press_space
-  type_word "zqxd"
-  press_space
+  learning_round "large-qxe-$i" type_round_phrase hello zqxe zqxb zqxd
 done
 for i in 1 2 3; do
-  clear_text_box
-  type_word "hello"
-  press_space
-  type_word "zqxa"
-  press_space
-  type_word "zqxb"
-  press_space
-  type_word "zqxc"
-  press_space
+  learning_round "large-qxa-$i" type_round_phrase hello zqxa zqxb zqxc
 done
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 8
