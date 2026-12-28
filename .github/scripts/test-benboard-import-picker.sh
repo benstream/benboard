@@ -540,7 +540,8 @@ sleep 1
 
 # 4. vocabulary.txt lands in the SwiftKey word import.
 open_import_activity "vocabulary.txt"
-python3 "$UI" has_text "Found 3 words in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import"
+python3 "$UI" has_text "Found 3 lines in this file." 20 || fail "vocabulary.txt did not open the SwiftKey word import"
+python3 "$UI" has_text "3 usable words." 5 || fail "vocabulary.txt usable word count not shown"
 screenshot "04-import-vocabulary"
 tap_text "Cancel" 10 || fail "Cancel button not found on SwiftKey word import"
 wait_for_import_finish || fail "vocabulary.txt import did not finish"
