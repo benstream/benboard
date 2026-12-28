@@ -248,6 +248,24 @@ class SwiftKeyLanguageModelTest {
     }
 
     @Test
+    fun planImportsEmailAddressesAsWords() {
+        val email = "examplename@example.com"
+        val terms = termsWithLearned(listOf("zqxalpha", email))
+        val trie = node(75, 10) + node(76, 8) + zero + zero + node(76, 5) + zero
+        val model = parse(buildModel(terms, trie, 3)).model!!
+        val plan = planSwiftKeyPhraseImport(model, emptyMap())
+
+        assertEquals(listOf("zqxalpha", email), plan.learnedWords)
+        assertEquals(2, plan.learnedWordsFound)
+        assertEquals(76, plan.wordsFound)
+        assertEquals(1, plan.phrasesFound)
+        assertEquals(listOf("zqxalpha", email), plan.phrases.single().words)
+        assertEquals(8, plan.phrases.single().count)
+        assertEquals(5, plan.wordCounts[email])
+    }
+
+
+    @Test
     fun planCapsCountsAtTenThousand() {
         val terms = termsWithLearned(listOf("zqxalpha", "zqxbeta"))
         val trie = node(75, 70000) + node(76, 70000) + zero + zero

@@ -135,6 +135,7 @@ fun localesOverlap(existing: String?, target: String?): Boolean {
 
 fun isUsableWord(word: String): Boolean {
     if (word.isEmpty() || word.length > MAX_IMPORTED_WORD_LENGTH) return false
+    if (word.indexOf('@') != -1) return org.futo.inputmethod.latin.isWholeEmailAddress(word)
     var hasLetter = false
     var i = 0
     while (i < word.length) {

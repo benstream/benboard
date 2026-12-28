@@ -205,6 +205,47 @@ wait_keyboard_visible() {
   return 1
 }
 
+dismiss_launcher_anr() {
+  local xml title coords
+  "$ADB" shell uiautomator dump /sdcard/benboard-anr.xml >/dev/null 2>&1 || true
+  xml=$("$ADB" shell cat /sdcard/benboard-anr.xml 2>/dev/null | tr -d '\r')
+  if ! printf '%s' "$xml" | grep -Eq "isn.t responding"; then
+    return 1
+  fi
+  title=$(printf '%s' "$xml" | grep -o 'text="[^"]*isn.t responding"' | head -n 1 | sed 's/^text="//; s/"$//')
+  if printf '%s' "$title" | grep -qi 'benboard'; then
+    echo "Android reported $title before the keyboard opened" >&2
+    save_failure "initial-benboard-anr"
+    exit 1
+  fi
+  coords=$(ADB="$ADB" python3 "$UI" wait_exact "Wait" 2 2>/dev/null) || true
+  if [ -z "$coords" ]; then
+    echo "Android reported $title but the Wait button was not found" >&2
+    save_failure "initial-anr"
+    exit 1
+  fi
+  "$ADB" shell input tap $coords
+  echo "Closed Android's '$title' dialog before the first keyboard opening"
+  sleep 1
+  return 0
+}
+
+wait_initial_keyboard_visible() {
+  local label="$1" i
+  for i in $(seq 1 40); do
+    IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+    if echo "$IME_DUMP" | grep -Eq 'mInputShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+      echo "Keyboard visible for $label"
+      return 0
+    fi
+    if dismiss_launcher_anr; then
+      continue
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 wait_keyboard_hidden() {
   local label="$1"
   for i in $(seq 1 20); do
@@ -292,7 +333,7 @@ fi
 enable_ime
 "$ADB" logcat -c >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start.log" 2>&1 || true
-if ! wait_keyboard_visible "initial"; then
+if ! wait_initial_keyboard_visible "initial"; then
   echo "Keyboard did not become visible" >&2
   save_failure "initial"
   exit 1
@@ -688,6 +729,60 @@ wait_activity_resumed() {
   return 1
 }
 
+launcher_settled() {
+  local activity_dump window_dump
+  activity_dump=$("$ADB" shell dumpsys activity activities 2>/dev/null)
+  if ! grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)' <<< "$activity_dump"; then
+    return 1
+  fi
+  window_dump=$("$ADB" shell dumpsys window windows 2>/dev/null)
+  if grep -q 'mRecentsAnimationController=' <<< "$window_dump"; then
+    return 1
+  fi
+  return 0
+}
+
+go_home_and_settle() {
+  local label="$1" i
+  if launcher_settled; then
+    echo "Launcher settled for $label"
+    return 0
+  fi
+  "$ADB" shell input keyevent KEYCODE_HOME
+  for i in $(seq 1 20); do
+    if launcher_settled; then
+      echo "Launcher settled for $label"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+reopen_text_box_after_swipe() {
+  local label="$1" attempt detail
+  for attempt in 1 2; do
+    "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen$attempt.log" 2>&1 || true
+    if wait_activity_resumed "$label-reopen$attempt" && wait_keyboard_visible "$label-reopen$attempt"; then
+      return 0
+    fi
+    detail=$("$ADB" shell dumpsys activity activities 2>/dev/null)
+    if [ "$attempt" = "1" ] && grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)' <<< "$detail"; then
+      echo "Keyboard did not come back after $label with the launcher in front; starting the text box again" >&2
+      if ! go_home_and_settle "$label-retry"; then
+        echo "Launcher did not settle after $label" >&2
+        save_failure "$label-retry"
+        exit 1
+      fi
+      continue
+    fi
+    break
+  done
+  echo "Keyboard did not come back after $label" >&2
+  save_failure "$label-reopen"
+  exit 1
+}
+
 check_swipe_types_nothing() {
   local label="$1" x1="$2" y1="$3" x2="$4" y2="$5" duration="$6" allow_recents="$7"
   local attempt before after start_lines swipe_log window_dump
@@ -724,52 +819,26 @@ check_swipe_types_nothing() {
         echo "::warning::Home swipe $label attempt $attempt opened the recents overview instead of going home; retrying the gesture" >&2
         cp "$OUT/$label-logcat.txt" "$OUT/$label-attempt$attempt-logcat.txt"
         cp "$OUT/$label.png" "$OUT/$label-attempt$attempt.png"
-        for i in 1 2 3; do
-          "$ADB" shell input keyevent KEYCODE_HOME
-          sleep 1
-          if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
-            break
-          fi
-        done
-        "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
-        if ! wait_activity_resumed "$label-reopen"; then
-          echo "Activity did not come back after $label retry" >&2
-          save_failure "$label-reopen"
+        if ! go_home_and_settle "$label-retry$attempt"; then
+          echo "Launcher did not settle after home swipe retry for $label" >&2
+          save_failure "$label-retry"
           exit 1
         fi
-        if ! wait_keyboard_visible "$label-reopen"; then
-          echo "Keyboard did not come back after $label retry" >&2
-          save_failure "$label-reopen"
-          exit 1
-        fi
+        reopen_text_box_after_swipe "$label-retry$attempt"
         continue
       fi
       echo "Bottom swipe $label did not go home" >&2
       save_failure "$label"
       exit 1
     fi
-    # The recents overview can sit over the app after a swipe up and hold; go home to
-    # close it before starting the activity again.
-    if ! "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
-      for i in 1 2 3; do
-        "$ADB" shell input keyevent KEYCODE_HOME
-        sleep 1
-        if "$ADB" shell dumpsys activity activities 2>/dev/null | grep -Eq '(mResumedActivity|topResumedActivity|ResumedActivity).*(nexuslauncher|launcher)'; then
-          break
-        fi
-      done
-    fi
-    "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/$label-reopen.log" 2>&1 || true
-    if ! wait_activity_resumed "$label-reopen"; then
-      echo "Activity did not come back after $label" >&2
-      save_failure "$label-reopen"
+    # The recents overview can sit over the app after a swipe up and hold; go home and
+    # wait for the launcher and recents animation to settle before reopening the text box.
+    if ! go_home_and_settle "$label"; then
+      echo "Launcher did not settle after $label" >&2
+      save_failure "$label"
       exit 1
     fi
-    if ! wait_keyboard_visible "$label-reopen"; then
-      echo "Keyboard did not come back after $label" >&2
-      save_failure "$label-reopen"
-      exit 1
-    fi
+    reopen_text_box_after_swipe "$label"
     after=$(read_text_box)
     if [ "${after: -1}" = " " ]; then
       echo "Bottom swipe $label typed a space: before=[$before] after=[$after]" >&2

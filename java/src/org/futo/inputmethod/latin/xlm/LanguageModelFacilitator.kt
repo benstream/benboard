@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.futo.inputmethod.engine.general.OnGetSuggestedWordsCallbackWithInputStyle
 import org.futo.inputmethod.keyboard.Keyboard
+import org.futo.inputmethod.keyboard.KeyboardId
 import org.futo.inputmethod.keyboard.KeyboardSwitcher
 import org.futo.inputmethod.latin.BinaryDictionary
 import org.futo.inputmethod.latin.BuildConfig
@@ -25,6 +26,7 @@ import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SuggestionBlacklist
 import org.futo.inputmethod.latin.common.ComposedData
+import org.futo.inputmethod.latin.isWholeEmailAddress
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -262,8 +264,14 @@ public class LanguageModelFacilitator(
 
         val maxWord = reweightedSuggestions.maxByOrNull { it.mScore }
 
-        val suggestedWordsDictList = suggestedWordsDict.mSuggestedWordInfoList.filter {
+        val allDictWords = suggestedWordsDict.mSuggestedWordInfoList.filter {
             suggestionBlacklist.isSuggestedWordOk(it)
+        }
+        val emailSuggestionsFromDict = allDictWords.filter {
+            it.mWord.indexOf('@') > 0 && isWholeEmailAddress(it.mWord)
+        }
+        val suggestedWordsDictList = allDictWords.filterNot {
+            emailSuggestionsFromDict.contains(it)
         }.toMutableList()
 
         var maxWordDict = suggestedWordsDictList.maxByOrNull {
@@ -372,6 +380,7 @@ public class LanguageModelFacilitator(
         val locale = dictionaryFacilitator.primaryLocale ?: return null
         val wordComposer = inputLogic.mWordComposer ?: return null
 
+        suggestionResults.addAll(emailSuggestionsFromDict)
         val suggestedWords = Suggest.obtainNonBatchedInputSuggestedWords(
             wordComposer,
             values.inputStyle,
@@ -380,7 +389,8 @@ public class LanguageModelFacilitator(
             locale,
             suggestionResults,
             settingsValues.mAutoCorrectionThreshold,
-            settingsValues.mIsNumberRowEnabled
+            settingsValues.mIsNumberRowEnabled,
+            keyboardSwitcher.keyboard?.mId?.mMode != KeyboardId.MODE_EMAIL
         )
 
 

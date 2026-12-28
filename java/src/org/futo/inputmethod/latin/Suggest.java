@@ -23,6 +23,7 @@ import static org.futo.inputmethod.latin.define.DecoderSpecificConstants.SHOULD_
 import static org.futo.inputmethod.latin.define.DecoderSpecificConstants.SHOULD_REMOVE_PREVIOUSLY_REJECTED_SUGGESTION;
 
 import org.futo.inputmethod.keyboard.Keyboard;
+import org.futo.inputmethod.keyboard.KeyboardId;
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo;
 import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.StringUtils;
@@ -162,7 +163,8 @@ public final class Suggest {
             final WordComposer wordComposer, final int inputStyleIfNotPrediction,
             final boolean isCorrectionEnabled, final int sequenceNumber,
             final Locale locale, final SuggestionResults suggestionResults,
-            final float autoCorrectionThreshold, final boolean numberRowActive
+            final float autoCorrectionThreshold, final boolean numberRowActive,
+            final boolean allowSideEmailCompletion
     ) {
         final String typedWordString = wordComposer.getTypedWord();
         final int trailingSingleQuotesCount =
@@ -170,6 +172,21 @@ public final class Suggest {
         final String consideredWord = trailingSingleQuotesCount > 0
                 ? typedWordString.substring(0, typedWordString.length() - trailingSingleQuotesCount)
                 : typedWordString;
+
+        final ArrayList<SuggestedWordInfo> emailCompletions = new ArrayList<>();
+        if (allowSideEmailCompletion) {
+            final ArrayList<SuggestedWordInfo> resultCopy = new ArrayList<>(suggestionResults);
+            for (final SuggestedWordInfo info : resultCopy) {
+                if (info.mWord == null || info.mWord.indexOf('@') <= 0) continue;
+                if (!EmailAddressKt.isWholeEmailAddress(info.mWord)) continue;
+                suggestionResults.remove(info);
+                if (typedWordString.length() >= 3 && typedWordString.indexOf('@') < 0
+                        && info.mWord.length() > typedWordString.length()
+                        && info.mWord.regionMatches(true, 0, typedWordString, 0, typedWordString.length())) {
+                    emailCompletions.add(info);
+                }
+            }
+        }
 
         final ArrayList<SuggestedWordInfo> suggestionsContainer =
                 getTransformedSuggestedWordInfoList(wordComposer, suggestionResults,
@@ -293,6 +310,16 @@ public final class Suggest {
             suggestionsList = suggestionsContainer;
         }
 
+        if (!emailCompletions.isEmpty() && suggestionsList.size() >= 2) {
+            SuggestedWordInfo bestEmail = emailCompletions.get(0);
+            for (int i = 1; i < emailCompletions.size(); i++) {
+                if (emailCompletions.get(i).mScore > bestEmail.mScore) {
+                    bestEmail = emailCompletions.get(i);
+                }
+            }
+            suggestionsList.add(suggestionsList.size() > 2 ? 2 : suggestionsList.size(), bestEmail);
+        }
+
         final int inputStyle;
         if (resultsArePredictions) {
             inputStyle = suggestionResults.mIsBeginningOfSentence
@@ -339,7 +366,7 @@ public final class Suggest {
         callback.onGetSuggestedWords(
             obtainNonBatchedInputSuggestedWords(wordComposer, inputStyleIfNotPrediction,
                 isCorrectionEnabled, sequenceNumber, locale, suggestionResults, mAutoCorrectionThreshold,
-                    keyboard.mId.mNumberRow)
+                    keyboard.mId.mNumberRow, keyboard.mId.mMode != KeyboardId.MODE_EMAIL)
         );
     }
 
