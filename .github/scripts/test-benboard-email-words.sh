@@ -506,10 +506,23 @@ for node in nodes[:1]:
 '
 }
 
+completion_slot_text() {
+  local context="$1" slot="$2" first=1 word
+  clear_text_box
+  for word in $context; do
+    if [ "$first" = "1" ]; then first=0; else press_space; fi
+    type_word "$word"
+  done
+  sleep 2
+  tap_suggestion_slot "$slot"
+  sleep 0.8
+  read_text_box
+}
+
 check_side_email() {
   local context="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
-    text=$(suggestion_slot_text "$context" "$slot")
+    text=$(completion_slot_text "$context" "$slot")
     echo "slot $slot after $context ($label): [$text]"
     if printf '%s' "$text" | grep -Fq "$target"; then
       if [ "$slot" = "2" ]; then
@@ -522,10 +535,21 @@ check_side_email() {
   fail "expected $target in a side suggestion slot after $context ($label)"
 }
 
-assert_no_slot_ci() {
+assert_no_completion_slot_any() {
   local context="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
-    text=$(suggestion_slot_text "$context" "$slot")
+    text=$(completion_slot_text "$context" "$slot")
+    echo "slot $slot after $context ($label): [$text]"
+    if printf '%s' "$text" | grep -Fq "$target"; then
+      fail "unexpected $target in suggestion after $context ($label)"
+    fi
+  done
+}
+
+assert_no_completion_slot_ci() {
+  local context="$1" target="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    text=$(completion_slot_text "$context" "$slot")
     echo "slot $slot after $context ($label): [$text]"
     if printf '%s' "$text" | grep -qi "$target"; then
       fail "unexpected $target in suggestion after $context ($label)"
@@ -636,7 +660,7 @@ if printf '%s' "$AFTER_PERIOD" | grep -Fq "qzxemail@example.com"; then
   fail "pressing full stop inserted the email address: [$AFTER_PERIOD]"
 fi
 # The address only shows after at least 3 typed letters.
-assert_no_slot_any "hi ex" "examplename@example.com" "two-letters"
+assert_no_completion_slot_any "hi ex" "examplename@example.com" "two-letters"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -649,7 +673,7 @@ press_space
 type_word "zqxsecret"
 sleep 2
 screenshot "02c-password-not-suggested"
-assert_no_slot_any "hi zqxsecret" "zqxsecret@example.com" "password-not-learned"
+assert_no_completion_slot_any "hi zqxsecret" "zqxsecret@example.com" "password-not-learned"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -755,7 +779,7 @@ type_word "hi"
 press_space
 type_word "last"
 sleep 2
-assert_no_slot_ci "hi last" "last@example.com" "first-last-partial"
+assert_no_completion_slot_ci "hi last" "last@example.com" "first-last-partial"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
