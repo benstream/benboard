@@ -175,6 +175,10 @@ public interface DictionaryFacilitator {
             final SettingsValuesForSuggestion settingsValuesForSuggestion, final int sessionId,
             final int inputStyle);
 
+    @Nullable ArrayList<SuggestedWords.SuggestedWordInfo> getEmailCompletionSuggestions(
+            final ComposedData composedData, final Keyboard keyboard,
+            final SettingsValuesForSuggestion settingsValuesForSuggestion);
+
     boolean isValidSpellingWord(final String word);
 
     boolean isValidSuggestionWord(final String word);

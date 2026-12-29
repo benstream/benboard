@@ -576,6 +576,14 @@ sleep 0.5
 BEFORE_I=$(read_text_box)
 echo "before remembered address, i: [$BEFORE_I]"
 clear_text_box
+type_word "hi"
+press_space
+type_word "anna"
+press_space
+sleep 0.5
+BEFORE_ANNA=$(read_text_box)
+echo "before remembered address, anna: [$BEFORE_ANNA]"
+clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
@@ -751,6 +759,7 @@ sleep 1
 # 5b. The address learned in the email box is offered in an ordinary text box too.
 open_text_box
 check_side_email "hi anna" "$ANNA_EMAIL" "email-box-address-in-normal"
+check_side_email "hi ann" "$ANNA_EMAIL" "email-box-address-in-normal-3"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -803,6 +812,15 @@ sleep 0.5
 AFTER_I=$(read_text_box)
 echo "after remembered address, i: [$AFTER_I]"
 [ "$AFTER_I" = "$BEFORE_I" ] || fail "autocorrect of i changed: before [$BEFORE_I], after [$AFTER_I]"
+clear_text_box
+type_word "hi"
+press_space
+type_word "anna"
+press_space
+sleep 0.5
+AFTER_ANNA=$(read_text_box)
+echo "after remembered address, anna: [$AFTER_ANNA]"
+[ "$AFTER_ANNA" = "$BEFORE_ANNA" ] || fail "autocorrect of anna changed: before [$BEFORE_ANNA], after [$AFTER_ANNA]"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -899,7 +917,9 @@ import sys
 
 out = sys.argv[1]
 with open(os.path.join(out, "vocabulary.txt"), "w", encoding="utf-8") as f:
-    f.write("examplename@example.com\nzqxvocabword\n")
+    f.write("examplename@example.com\nzqxvocabword\nimp.common@example.com\n")
+    for i in range(1, 61):
+        f.write(f"impword{i:02d}\n")
 
 u = lambda n: struct.pack("<I", n)
 
@@ -951,20 +971,20 @@ for f in vocabulary.txt dynamic.lm; do
 done
 sleep 1
 open_import_activity "file://$APP_FILES/vocabulary.txt" "file://$APP_FILES/dynamic.lm"
-python3 "$UI" has_text "Found 2 lines in this file." 20 || fail "vocabulary line count not shown"
-python3 "$UI" has_text "2 usable words." 5 || fail "vocabulary usable word count not shown"
+python3 "$UI" has_text "Found 63 lines in this file." 20 || fail "vocabulary line count not shown"
+python3 "$UI" has_text "63 usable words." 5 || fail "vocabulary usable word count not shown"
 python3 "$UI" has_text "Found 75 words in dynamic.lm." 5 || fail "dynamic word count not shown"
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
-python3 "$UI" has_text "Add 3 words" 5 || fail "add 3 words button not shown"
+python3 "$UI" has_text "Add 64 words" 5 || fail "add words button not shown"
 screenshot "06-import-confirm"
-tap_text "Add 3 words" 10 || fail "confirm button not found"
-python3 "$UI" has_text "Added 3 words." 30 || fail "added word count not shown"
+tap_text "Add 64 words" 10 || fail "confirm button not found"
+python3 "$UI" has_text "Added 64 words." 30 || fail "added word count not shown"
 screenshot "07-import-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 open_personal_dictionary
 python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown"
-python3 "$UI" has "3 words" 5 || fail "personal dictionary word count not shown"
+python3 "$UI" has "64 words" 5 || fail "personal dictionary word count not shown"
 tap_text "English (United States)" 10 || fail "language row not found"
 sleep 1
 python3 "$UI" has "examplename@example.com" 10 || fail "vocabulary email not in personal dictionary"
@@ -980,6 +1000,28 @@ type_word "zqxdyn"
 sleep 2
 screenshot "09-imported-email-side-slot"
 check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_text_box
+check_side_email "hi imp" "imp.common@example.com" "imported-email-common"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+# Undo the import and confirm the imported address is gone again.
+open_personal_dictionary
+python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown before undo"
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove imported menu not found"
+sleep 1
+tap_exact "Remove" 10 || fail "remove confirmation button not found"
+sleep 2
+if python3 "$UI" has "Remove imported SwiftKey words and phrases" 3; then
+  fail "remove imported menu still shown after undo"
+fi
+"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+sleep 2
+open_text_box
+assert_no_completion_slot_any "hi imp" "imp.common@example.com" "imported-email-common-removed"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1

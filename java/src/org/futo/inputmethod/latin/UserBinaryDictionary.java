@@ -34,6 +34,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import javax.annotation.Nullable;
 
@@ -77,6 +78,8 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     }
 
     private static final String NAME = "userunigram";
+
+    private final CopyOnWriteArrayList<String> mWholeEmailAddresses = new CopyOnWriteArrayList<>();
 
     private ContentObserver mObserver;
     final private String mLocaleString;
@@ -139,6 +142,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
 
     @Override
     public void loadInitialContentsLocked() {
+        mWholeEmailAddresses.clear();
         // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
         // "en_US_foo_bar_qux" => ["en", "US", "foo_bar_qux"] because of the limit of 3.
         // This is correct for locale processing.
@@ -222,6 +226,10 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
         }
     }
 
+    public java.util.List<String> getWholeEmailAddresses() {
+        return new CopyOnWriteArrayList<>(mWholeEmailAddresses);
+    }
+
     private static int scaleFrequencyFromDefaultToLatinIme(final int defaultFrequency) {
         // The default frequency for the user dictionary is 250 for historical reasons.
         // Latin IME considers a good value for the default user dictionary frequency
@@ -243,6 +251,9 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             final int indexFrequency = cursor.getColumnIndex(Words.FREQUENCY);
             while (!cursor.isAfterLast()) {
                 final String word = cursor.getString(indexWord);
+                if (EmailAddressKt.isWholeEmailAddress(word) && !mWholeEmailAddresses.contains(word)) {
+                    mWholeEmailAddresses.add(word);
+                }
                 final String shortcut = hasShortcutColumn ? cursor.getString(indexShortcut) : null;
                 final int frequency = cursor.getInt(indexFrequency);
                 final int adjustedFrequency = scaleFrequencyFromDefaultToLatinIme(frequency);
