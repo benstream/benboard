@@ -377,6 +377,10 @@ public class LanguageModelFacilitator(
             }
         }
 
+        if (values.composedData.mTypedWord.startsWith("@") && keyboardSwitcher.keyboard?.mId?.mMode != KeyboardId.MODE_EMAIL) {
+            suggestionResults.clear()
+        }
+
         val settingsValues = settings.current ?: return null
         val locale = dictionaryFacilitator.primaryLocale ?: return null
         val wordComposer = inputLogic.mWordComposer ?: return null

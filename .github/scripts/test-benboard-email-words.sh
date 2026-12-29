@@ -1094,6 +1094,21 @@ tap_at
 type_word "hom"
 sleep 2
 screenshot "11-at-hom-suggestions"
+for slot in 1 2 3; do
+  open_text_box
+  clear_text_box
+  tap_at
+  type_word "hom"
+  sleep 2
+  tap_suggestion_slot "$slot"
+  sleep 0.8
+  AT_HOM_TEXT=$(read_text_box)
+  echo "slot $slot after @hom keeps at: [$AT_HOM_TEXT]"
+  case "$AT_HOM_TEXT" in
+    @*) ;;
+    *) fail "tapping slot $slot after @hom removed @: [$AT_HOM_TEXT]" ;;
+  esac
+done
 clear_text_box
 
 assert_no_side_at_name "qz" "@qzxatname" "at-name-two-letters"

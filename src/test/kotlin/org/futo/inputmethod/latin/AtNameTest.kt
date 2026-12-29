@@ -23,5 +23,6 @@ class AtNameTest {
         assertTrue(hasAtNameLearningBoundary("\"@qzxatname", "@qzxatname"))
         assertFalse(hasAtNameLearningBoundary("name@example", "@example"))
         assertFalse(hasAtNameLearningBoundary("hello@qzxatname", "@qzxatname"))
+        assertFalse(hasAtNameLearningBoundary(null, "@qzxatname"))
     }
 }

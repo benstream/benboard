@@ -24,8 +24,8 @@ fun isAtNameStartBoundary(codePoint: Int): Boolean {
     return Character.isWhitespace(codePoint) || "([<{\"'".contains(codePoint.toChar())
 }
 
-fun hasAtNameLearningBoundary(textBeforeCursor: CharSequence, word: String): Boolean {
-    if (textBeforeCursor.length < word.length) return false
+fun hasAtNameLearningBoundary(textBeforeCursor: CharSequence?, word: String): Boolean {
+    if (textBeforeCursor == null || textBeforeCursor.length < word.length) return false
     val start = textBeforeCursor.length - word.length
     val before = if (start > 0) Character.codePointBefore(textBeforeCursor, start) else -1
     return isAtNameStartBoundary(before)

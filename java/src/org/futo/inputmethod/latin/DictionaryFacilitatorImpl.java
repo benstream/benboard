@@ -862,6 +862,10 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         updateDictionaryGroupWeights();
 
+        if (keyboard.mId.mMode != KeyboardId.MODE_EMAIL && composedData.mTypedWord.startsWith("@")) {
+            return suggestionResults;
+        }
+
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL && mEmailDictionary != null) {
             final boolean isTypingDomain = ngramContext.fullContext.contains("@");
             final NgramContext ngramContextForEmail = isTypingDomain ? NgramContext.EMAIL_DOMAIN : NgramContext.BEGINNING_OF_SENTENCE;
