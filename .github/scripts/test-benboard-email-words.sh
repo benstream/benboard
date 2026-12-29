@@ -1091,6 +1091,13 @@ clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
+clear_text_box
+tap_at
+type_word "hom"
+sleep 2
+screenshot "11-at-hom-suggestions"
+clear_text_box
+
 assert_no_side_at_name "qz" "@qzxatname" "at-name-two-letters"
 check_side_at_name "qzx" "@qzxatname" "at-name"
 # Space and full stop must not insert the @name.
