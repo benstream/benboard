@@ -186,7 +186,6 @@ public final class Suggest {
                         && info.mWord.regionMatches(true, 0, typedWordString, 0, typedWordString.length())) {
                     emailCompletions.add(info);
                 }
-                }
             }
         }
 
