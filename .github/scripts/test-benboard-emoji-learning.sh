@@ -334,6 +334,58 @@ pick_emoji_after_word() {
   sleep 0.8
 }
 
+search_pick_after_word() {
+  local word="$1" query="$2" label="$3" coords text
+  open_text_box
+  clear_text_box
+  type_word "$word"
+  press_space
+  emu_key
+  sleep 0.8
+  "$ADB" shell input tap 880 2045
+  sleep 1
+  type_word "$query"
+  sleep 1.5
+  screenshot "search-$label"
+  coords=$(python3 .github/scripts/find_first_emoji.py "$OUT/search-$label.png") || fail "no emoji result found for '$query' ($label)"
+  echo "search result cell ($label): $coords"
+  "$ADB" shell input tap $coords
+  sleep 0.8
+  text=$(read_text_box)
+  echo "search pick after $word ($label): [$text]"
+  printf '%s' "$text" | grep -Fqi "$word" || fail "word $word lost after search pick ($label): [$text]"
+  SEARCH_PICKED_EMOJI=$(printf '%s' "$text" | python3 -c 'import sys; s=sys.stdin.read(); print("".join(c for c in s if ord(c) > 127), end="")')
+  echo "search picked emoji ($label): [$SEARCH_PICKED_EMOJI]"
+  [ -n "$SEARCH_PICKED_EMOJI" ] || fail "search pick did not insert an emoji ($label): [$text]"
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 0.8
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 0.8
+}
+
+password_search_pick() {
+  local word="$1" query="$2" label="$3" coords
+  clear_text_box
+  type_word "$word"
+  press_space
+  emu_key
+  sleep 0.8
+  "$ADB" shell input tap 880 2045
+  sleep 1
+  type_word "$query"
+  sleep 1.5
+  screenshot "search-$label"
+  coords=$(python3 .github/scripts/find_first_emoji.py "$OUT/search-$label.png") || fail "no emoji result found for '$query' ($label)"
+  echo "search result cell ($label): $coords"
+  "$ADB" shell input tap $coords
+  sleep 0.8
+  screenshot "search-pick-$label"
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 0.8
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 0.8
+}
+
 # Install the debug build and warm up the keyboard.
 "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
 "$ADB" install -r "$DEBUG_APK" > "$OUT/install-debug.log" 2>&1 || fail "debug APK install failed"
@@ -397,6 +449,34 @@ TEXT=$(read_text_box)
 echo "learned emoji after space: [$TEXT]"
 printf '%s' "$TEXT" | grep -Fqi "zorblax" || fail "typed word lost: [$TEXT]"
 printf '%s' "$TEXT" | grep -Fq "😀" || fail "learned emoji not offered after the word: [$TEXT]"
+
+# 4c. Searching in the emoji panel learns the word in the real box, not the search text.
+SEARCH_PICKED_EMOJI=""
+search_pick_after_word "festivus" "cake" "normal-1"
+FIRST_SEARCH_EMOJI="$SEARCH_PICKED_EMOJI"
+search_pick_after_word "festivus" "cake" "normal-2"
+[ "$SEARCH_PICKED_EMOJI" = "$FIRST_SEARCH_EMOJI" ] || fail "search pick changed emoji: [$FIRST_SEARCH_EMOJI] -> [$SEARCH_PICKED_EMOJI]"
+open_text_box
+clear_text_box
+type_word "festivus"
+sleep 2
+screenshot "03c-learned-after-search"
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "festivus side slot after search pick: [$TEXT]"
+printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI" || fail "emoji picked while searching was not learned for festivus: [$TEXT]"
+open_text_box
+clear_text_box
+type_word "cake"
+sleep 2
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "cake side slot after search pick: [$TEXT]"
+if printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI"; then
+  fail "search text 'cake' was learned as the word instead of festivus: [$TEXT]"
+fi
 
 # 5. Space and a full stop never insert the learned emoji.
 clear_text_box
@@ -472,6 +552,34 @@ if printf '%s' "$TEXT" | grep -Fq "😀"; then
   fail "an emoji picked in a password box was learned: [$TEXT]"
 fi
 screenshot "04-password-not-learned"
+
+# 6b. Searching in the emoji panel from a password box also learns nothing.
+"$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-password-search.log" 2>&1 || true
+sleep 2
+scroll_find "password next" || fail "password field not found for search"
+PASSWORD_COORDS=$(python3 "$UI" wait "password next" 10) || fail "password field coords not found for search"
+"$ADB" shell input tap $PASSWORD_COORDS
+wait_keyboard || fail "keyboard not visible for password field search"
+sleep 1
+password_search_pick "secretzq" "cake" "password-1"
+"$ADB" shell input tap $PASSWORD_COORDS
+wait_keyboard || fail "keyboard not visible for password field search second"
+password_search_pick "secretzq" "cake" "password-2"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_text_box
+clear_text_box
+type_word "secretzq"
+sleep 2
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "password search word side slot in a normal box: [$TEXT]"
+if printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI"; then
+  screenshot "04b-password-search-learned"
+  fail "an emoji picked while searching in a password box was learned: [$TEXT]"
+fi
+screenshot "04b-password-search-not-learned"
 
 # 7. Turning Personalized suggestions off clears the learned emoji, like learned words.
 # The clear runs when the keyboard next loads with personalized suggestions off.

@@ -1181,8 +1181,9 @@ val EmojiAction = Action(
                 val view = LocalView.current
                 PersistentEmojiState.emojis.value?.let { emojis ->
                     EmojiGrid(onClick = {
-                        val textBefore = manager.getLatinIMEForDebug().currentInputConnection
-                            ?.getTextBeforeCursor(64, 0)
+                        val latinIME = manager.getLatinIMEForDebug()
+                        val textBefore = latinIME.getBaseInputConnection()?.getTextBeforeCursor(64, 0)
+                        val editorInfo = latinIME.getBaseInputEditorInfo()
                         if(it.category == "ASCII") {
                             manager.typeTextSurroundedByWhitespace(it.emoji)
                         } else {
@@ -1192,7 +1193,7 @@ val EmojiAction = Action(
                             manager.getContext().useEmoji(it.emoji)
                         }
                         LearnedEmojiStore.rememberTextBefore(
-                            manager.getContext(), textBefore, it.emoji,
+                            manager.getContext(), textBefore, it.emoji, editorInfo,
                             manager.getLifecycleScope()
                         )
                         manager.performHapticAndAudioFeedback(Constants.CODE_EMOJI, view)

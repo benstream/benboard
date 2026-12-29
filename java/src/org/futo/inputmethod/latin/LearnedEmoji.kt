@@ -8,11 +8,13 @@ import java.util.Locale
  */
 object LearnedEmoji {
     const val MIN_PICKS = 2
-    const val MAX_EMOJIS_PER_WORD = 2
+    const val MAX_EMOJIS_PER_WORD = 3
+    const val MAX_COUNT = 3
     const val MAX_WORDS = 200
     private const val MAX_WORD_LENGTH = 32
     private const val ENTRY_SEPARATOR = '\u001e'
     private const val FIELD_SEPARATOR = '\u001f'
+    private const val WORD_PREFIXES = "\"'‘’“”«»([{<"
 
     fun wordBeforeCursor(text: CharSequence?): String? {
         if (text == null) return null
@@ -21,6 +23,10 @@ object LearnedEmoji {
         var start = end
         while (start > 0 && text[start - 1].isLetter()) start--
         if (start == end) return null
+        if (start > 0) {
+            val before = text[start - 1]
+            if (!before.isWhitespace() && WORD_PREFIXES.indexOf(before) < 0) return null
+        }
         return normalizeWord(text.subSequence(start, end))
     }
 
@@ -38,7 +44,7 @@ object LearnedEmoji {
     fun suggest(stored: String, word: String): String? {
         val normalized = normalizeWord(word) ?: return null
         val counts = parse(stored)[normalized] ?: return null
-        val best = counts.maxByOrNull { it.value } ?: return null
+        val best = counts.entries.reversed().maxByOrNull { it.value } ?: return null
         if (best.value < MIN_PICKS) return null
         return best.key
     }
@@ -48,13 +54,14 @@ object LearnedEmoji {
         if (!isLearnableEmoji(emoji)) return stored
         val all = parse(stored)
         val counts = all.remove(normalized) ?: linkedMapOf()
-        counts[emoji] = (counts[emoji] ?: 0) + 1
-        val kept = counts.entries.sortedWith(
-            compareByDescending<Map.Entry<String, Int>> { it.value }
-                .thenByDescending { it.key == emoji }
-        ).take(MAX_EMOJIS_PER_WORD)
-            .associateTo(linkedMapOf()) { it.key to it.value }
-        all[normalized] = kept
+        val previous = counts.remove(emoji) ?: 0
+        counts[emoji] = minOf(previous + 1, MAX_COUNT)
+        while (counts.size > MAX_EMOJIS_PER_WORD) {
+            val lowest = counts.values.minOrNull() ?: break
+            val victim = counts.entries.firstOrNull { it.value == lowest } ?: break
+            counts.remove(victim.key)
+        }
+        all[normalized] = counts
         while (all.size > MAX_WORDS) {
             all.remove(all.keys.first())
         }
@@ -73,7 +80,8 @@ object LearnedEmoji {
             val count = fields[2].toIntOrNull() ?: continue
             if (emoji.isEmpty() || count <= 0) continue
             val counts = result.getOrPut(word) { linkedMapOf() }
-            counts[emoji] = (counts[emoji] ?: 0) + count
+            val previous = counts.remove(emoji) ?: 0
+            counts[emoji] = minOf(previous + count, MAX_COUNT)
         }
         return result
     }

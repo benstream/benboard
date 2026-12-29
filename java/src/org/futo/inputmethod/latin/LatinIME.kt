@@ -875,7 +875,9 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
                     useEmoji(suggestion.mWord)
                 }
             }
-            LearnedEmojiStore.rememberTextBefore(this, textBefore, suggestion.mWord, lifecycleScope)
+            LearnedEmojiStore.rememberTextBefore(
+                this, textBefore, suggestion.mWord, getBaseInputEditorInfo(), lifecycleScope
+            )
         }
     }
 

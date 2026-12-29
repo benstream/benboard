@@ -1,6 +1,7 @@
 package org.futo.inputmethod.latin.uix
 
 import android.content.Context
+import android.view.inputmethod.EditorInfo
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.futo.inputmethod.latin.InputAttributes
 import org.futo.inputmethod.latin.LearnedEmoji
 import org.futo.inputmethod.latin.settings.Settings
 
@@ -44,18 +46,27 @@ object LearnedEmojiStore {
         }
     }
 
+    fun isLearningAllowed(context: Context, editorInfo: EditorInfo?): Boolean {
+        if (context.isDeviceLocked) return false
+        if (IncognitoMode.isEnabled(context)) return false
+        val prefs = PreferenceUtils.getDefaultSharedPreferences(context)
+        if (!prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true)) return false
+        if (editorInfo == null) return false
+        val attributes = InputAttributes(editorInfo, false, context.packageName)
+        if (attributes.mIsPasswordField) return false
+        if (attributes.mIsCodeField) return false
+        if (attributes.mNoLearning) return false
+        return true
+    }
+
     fun rememberTextBefore(
         context: Context,
         textBefore: CharSequence?,
         emoji: String,
+        editorInfo: EditorInfo?,
         scope: CoroutineScope
     ) {
-        if (context.isDeviceLocked) return
-        if (IncognitoMode.isEnabled(context)) return
-        val settings = Settings.getInstance().current
-        if (settings.mInputAttributes.mIsPasswordField) return
-        if (!settings.isPersonalizationEnabled) return
-        if (settings.mNoLearning) return
+        if (!isLearningAllowed(context, editorInfo)) return
         if (!LearnedEmoji.isLearnableEmoji(emoji)) return
         val word = LearnedEmoji.wordBeforeCursor(textBefore) ?: return
         scope.launch(Dispatchers.IO) {

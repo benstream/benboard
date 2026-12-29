@@ -823,7 +823,7 @@ public class LatinIMELegacy implements KeyboardActionListener,
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
         final boolean isEmojiSuggestion = suggestionInfo.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION);
-        final InputConnection connection = getLatinIME().getCurrentInputConnection();
+        final InputConnection connection = getLatinIME().getBaseInputConnection();
         final CharSequence textBefore = isEmojiSuggestion && connection != null
                 ? connection.getTextBeforeCursor(64, 0)
                 : null;

@@ -1,7 +1,9 @@
 package org.futo.inputmethod.latin
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LearnedEmojiTest {
@@ -46,17 +48,44 @@ class LearnedEmojiTest {
     }
 
     @Test
-    fun keepsOnlyTheTwoBestEmojiPerWord() {
+    fun aNewEmojiCanStillReachTwoPicksWhenTwoOthersAreEstablished() {
         var stored = ""
         stored = LearnedEmoji.record(stored, "pizza", "🔥")
         stored = LearnedEmoji.record(stored, "pizza", "🔥")
         stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        assertEquals("🍕", LearnedEmoji.suggest(stored, "pizza"))
         stored = LearnedEmoji.record(stored, "pizza", "😀")
-        val counts = LearnedEmoji.parse(stored)["pizza"]!!
-        assertEquals(2, counts.size)
-        assertEquals(2, counts["🔥"])
-        assertEquals(1, counts["😀"])
+        assertEquals("🍕", LearnedEmoji.suggest(stored, "pizza"))
+        stored = LearnedEmoji.record(stored, "pizza", "😀")
+        assertEquals("😀", LearnedEmoji.suggest(stored, "pizza"))
+    }
+
+    @Test
+    fun aChangedHabitShowsUpAfterAFewPicks() {
+        var stored = ""
+        repeat(30) { stored = LearnedEmoji.record(stored, "pizza", "🔥") }
+        assertEquals(LearnedEmoji.MAX_COUNT, LearnedEmoji.parse(stored)["pizza"]!!["🔥"])
         assertEquals("🔥", LearnedEmoji.suggest(stored, "pizza"))
+        stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        assertEquals("🔥", LearnedEmoji.suggest(stored, "pizza"))
+        stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        assertEquals("🍕", LearnedEmoji.suggest(stored, "pizza"))
+    }
+
+    @Test
+    fun keepsAtMostThreeEmojiPerWordAndCapsCounts() {
+        var stored = ""
+        repeat(10) { stored = LearnedEmoji.record(stored, "pizza", "🔥") }
+        assertEquals(LearnedEmoji.MAX_COUNT, LearnedEmoji.parse(stored)["pizza"]!!["🔥"])
+        stored = LearnedEmoji.record(stored, "pizza", "🍕")
+        stored = LearnedEmoji.record(stored, "pizza", "😀")
+        stored = LearnedEmoji.record(stored, "pizza", "😎")
+        val counts = LearnedEmoji.parse(stored)["pizza"]!!
+        assertEquals(LearnedEmoji.MAX_EMOJIS_PER_WORD, counts.size)
+        assertTrue(counts.containsKey("😎"))
+        assertFalse(counts.containsKey("🍕"))
     }
 
     @Test
@@ -87,14 +116,25 @@ class LearnedEmojiTest {
     }
 
     @Test
-    fun readsTheWordBeforeTheCursor() {
+    fun readsAWholeWordBeforeTheCursor() {
         assertEquals("pizza", LearnedEmoji.wordBeforeCursor("I love pizza"))
         assertEquals("pizza", LearnedEmoji.wordBeforeCursor("I love pizza "))
         assertEquals("pizza", LearnedEmoji.wordBeforeCursor("PIZZA"))
+        assertEquals("pizza", LearnedEmoji.wordBeforeCursor("(pizza"))
+        assertEquals("pizza", LearnedEmoji.wordBeforeCursor("\"pizza"))
         assertNull(LearnedEmoji.wordBeforeCursor("pizza."))
         assertNull(LearnedEmoji.wordBeforeCursor("pizza🔥"))
         assertNull(LearnedEmoji.wordBeforeCursor("hi"))
         assertNull(LearnedEmoji.wordBeforeCursor(""))
         assertNull(LearnedEmoji.wordBeforeCursor(null))
+    }
+
+    @Test
+    fun ignoresLettersThatAreOnlyPartOfAnotherText() {
+        assertNull(LearnedEmoji.wordBeforeCursor("anna@example.com"))
+        assertNull(LearnedEmoji.wordBeforeCursor("user1abc"))
+        assertNull(LearnedEmoji.wordBeforeCursor("word/abc"))
+        assertNull(LearnedEmoji.wordBeforeCursor("hello.world"))
+        assertEquals("pizza", LearnedEmoji.wordBeforeCursor("pizza anna@example.com"))
     }
 }
