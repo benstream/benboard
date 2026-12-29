@@ -504,9 +504,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         if (allowed.isEmpty()) return
         val best = allowed.maxByOrNull { it.mScore } ?: return
         val list = words.mSuggestedWordInfoList
-        if (list.size < 2) return
         if (list.any { it.mWord.equals(best.mWord, ignoreCase = true) }) return
-        list.add(minOf(2, list.size), best)
+        list.add(if (list.size >= 2) minOf(2, list.size) else 1, best)
     }
 
     var updateSuggestionJob: Job? = null
