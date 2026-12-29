@@ -28,6 +28,7 @@ import org.futo.inputmethod.event.InputTransaction
 import org.futo.inputmethod.keyboard.KeyboardId
 import org.futo.inputmethod.keyboard.KeyboardSwitcher
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind
+import org.futo.inputmethod.latin.AtNameKt
 import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.Dictionary
 import org.futo.inputmethod.latin.DictionaryFacilitator
@@ -39,6 +40,7 @@ import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SuggestionBlacklist
 import org.futo.inputmethod.latin.WordComposer
+import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.inputlogic.InputLogic
@@ -493,19 +495,29 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         val keyboard = helper.keyboardSwitcher.keyboard ?: return
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL) return
         val typedWord = inputLogic.mWordComposer.getTypedWord()
-        val isAtName = typedWord.startsWith("@")
-        val minLength = if (isAtName) 4 else 3
-        if (typedWord.length < minLength || (typedWord.indexOf('@') >= 0 && !isAtName)) return
+        val textBeforeCursor = inputLogic.mConnection.getTextBeforeCursor(typedWord.length + 2, 0)
+        val isAtName = AtNameKt.isAtNameTyping(typedWord, textBeforeCursor)
+        if (!isAtName && (typedWord.length < 3 || typedWord.indexOf('@') >= 0)) return
+        val snapshot = inputLogic.mWordComposer.getComposedDataSnapshot()
+        val lookupData = if (isAtName) {
+            ComposedData(snapshot.mInputPointers, snapshot.mIsBatchMode, "@" + typedWord)
+        } else snapshot
         val completions = dictionaryFacilitator.getEmailCompletionSuggestions(
-            inputLogic.mWordComposer.getComposedDataSnapshot(), keyboard,
+            lookupData, keyboard,
             SettingsValuesForSuggestion(settings.current.mBlockPotentiallyOffensive, settings.current.mTransformerPredictionEnabled)
         ) ?: return
         val allowed = completions.filter { suggestionBlacklist.isWordOk(it.mWord) }
         if (allowed.isEmpty()) return
-        val best = allowed.maxByOrNull { it.mScore } ?: return
+        val found = allowed.maxByOrNull { it.mScore } ?: return
+        val best = if (isAtName) {
+            SuggestedWordInfo(found.mWord.substring(1), found.mPrevWordsContext, found.mScore,
+                found.mKindAndFlags, found.mSourceDict, found.mIndexOfTouchPointOfSecondWord,
+                found.mAutoCommitFirstWordConfidence, found.mCandidateIndex, found.mCandidateDescription)
+        } else found
         val list = words.mSuggestedWordInfoList
+        if (list.isEmpty()) return
         if (list.any { it.mWord.equals(best.mWord, ignoreCase = true) }) return
-        list.add(if (list.size >= 2) minOf(2, list.size) else 1, best)
+        list.add(minOf(2, list.size), best)
     }
 
     var updateSuggestionJob: Job? = null

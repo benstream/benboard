@@ -24,9 +24,24 @@ fun isAtNameStartBoundary(codePoint: Int): Boolean {
     return Character.isWhitespace(codePoint) || "([<{\"'".contains(codePoint.toChar())
 }
 
-fun hasAtNameLearningBoundary(textBeforeCursor: CharSequence?, word: String): Boolean {
-    if (textBeforeCursor == null || textBeforeCursor.length < word.length) return false
-    val start = textBeforeCursor.length - word.length
-    val before = if (start > 0) Character.codePointBefore(textBeforeCursor, start) else -1
+private fun endsWithTypedWord(text: CharSequence, typedWord: String): Int {
+    if (typedWord.isEmpty() || text.length < typedWord.length) return -1
+    val start = text.length - typedWord.length
+    if (!text.subSequence(start, text.length).toString().equals(typedWord, ignoreCase = true)) return -1
+    return start
+}
+
+fun isAtNameTyping(typedWord: String, textBeforeCursor: CharSequence?): Boolean {
+    if (textBeforeCursor == null) return false
+    val start = endsWithTypedWord(textBeforeCursor, typedWord)
+    if (start < 1 || textBeforeCursor[start - 1] != '@') return false
+    val before = if (start > 1) Character.codePointBefore(textBeforeCursor, start - 1) else -1
     return isAtNameStartBoundary(before)
+}
+
+fun atNameWordToLearn(word: String, textBeforeCursor: CharSequence?): String? {
+    if (word.length < 3 || word.contains('@')) return null
+    if (!isAtNameTyping(word, textBeforeCursor)) return null
+    val candidate = "@" + word
+    return if (isWholeAtName(candidate)) candidate else null
 }

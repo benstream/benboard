@@ -27,7 +27,6 @@ import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SuggestionBlacklist
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.isWholeEmailAddress
-import org.futo.inputmethod.latin.isWholeAtName
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -246,9 +245,7 @@ public class LanguageModelFacilitator(
             14, values.ngramContext.isBeginningOfSentenceContext, false)
 
 
-        val suppressAtNameSuggestions = values.composedData.mTypedWord.startsWith("@") && keyboardSwitcher.keyboard?.mId?.mMode != KeyboardId.MODE_EMAIL
-        val effectiveLmSuggestions = if (suppressAtNameSuggestions) ArrayList<SuggestedWordInfo>() else lmSuggestions
-        val reweightedSuggestions = effectiveLmSuggestions.mapIndexedNotNull { i, it ->
+        val reweightedSuggestions = lmSuggestions.mapIndexedNotNull { i, it ->
             if(transformerWeight == Float.NEGATIVE_INFINITY) { null } else {
                 SuggestedWordInfo(
                     it.mWord,

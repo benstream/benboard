@@ -862,11 +862,6 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         updateDictionaryGroupWeights();
 
-        final boolean isAtNameTyping = keyboard.mId.mMode != KeyboardId.MODE_EMAIL
-                && composedData.mTypedWord.startsWith("@") && composedData.mTypedWord.length() > 1;
-        final ComposedData lookupComposedData = isAtNameTyping
-                ? new ComposedData(composedData.mInputPointers, composedData.mIsBatchMode, composedData.mTypedWord.substring(1))
-                : composedData;
 
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL && mEmailDictionary != null) {
             final boolean isTypingDomain = ngramContext.fullContext.contains("@");
@@ -920,25 +915,12 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         ? dictionaryGroup.mWeightForGesturingInLocale
                         : dictionaryGroup.mWeightForTypingInLocale;
                 final ArrayList<SuggestedWordInfo> dictionarySuggestions =
-                        dictionary.getSuggestions(lookupComposedData, ngramContext,
+                        dictionary.getSuggestions(composedData, ngramContext,
                                 proximityInfoHandle, settingsValuesForSuggestion, sessionId,
                                 weightForLocale, weightOfLangModelVsSpatialModel);
-                if (null == dictionarySuggestions) continue;
-                if (isAtNameTyping) {
-                    for (SuggestedWordInfo suggestion : dictionarySuggestions) {
-                        final SuggestedWordInfo prefixed = new SuggestedWordInfo("@" + suggestion.mWord,
-                                suggestion.mPrevWordsContext, suggestion.mScore, suggestion.mKindAndFlags,
-                                suggestion.mSourceDict, suggestion.mIndexOfTouchPointOfSecondWord,
-                                suggestion.mAutoCommitFirstWordConfidence, suggestion.mCandidateIndex,
-                                suggestion.mCandidateDescription);
-                        suggestionResults.add(prefixed);
-                        if (null != suggestionResults.mRawSuggestions) suggestionResults.mRawSuggestions.add(prefixed);
-                    }
-                } else {
-                    suggestionResults.addAll(dictionarySuggestions);
-                    if (null != suggestionResults.mRawSuggestions) {
-                        suggestionResults.mRawSuggestions.addAll(dictionarySuggestions);
-                    }
+                if (null == dictionarySuggestions) continue;                suggestionResults.addAll(dictionarySuggestions);
+                if (null != suggestionResults.mRawSuggestions) {
+                    suggestionResults.mRawSuggestions.addAll(dictionarySuggestions);
                 }
             }
         }

@@ -1133,10 +1133,6 @@ public final class InputLogic {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
 
-        final boolean startsAtName = codePoint == '@'
-                && !settingsValues.mInputAttributes.mIsEmailField
-                && !settingsValues.mInputAttributes.mIsPasswordField
-                && AtNameKt.isAtNameStartBoundary(mConnection.getCodePointBeforeCursor());
 
         if (mWordComposer.isCursorFrontOrMiddleOfComposingWord() || mWordComposer.isBatchMode()) {
             // If we are in the middle of a recorrection, we need to commit the recorrection
@@ -1153,7 +1149,7 @@ public final class InputLogic {
         if (!isComposingWord
         // We only start composing if this is a word code point. Essentially that means it's a
         // a letter or a word connector.
-                && (settingsValues.isWordCodePoint(codePoint) || startsAtName)
+                && settingsValues.isWordCodePoint(codePoint)
         // We never go into composing state if suggestions are not requested.
                 && settingsValues.needsToLookupSuggestions()
         // In languages with spaces, we only start composing a word when we are not already
@@ -1246,8 +1242,10 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            mSuppressAtNameLearning = codePoint == Constants.CODE_PERIOD
-                    && AtNameKt.isWholeAtName(mWordComposer.getTypedWord());
+            final String atNameWord = mWordComposer.getTypedWord();
+            final CharSequence atNameText = mConnection.getTextBeforeCursor(atNameWord.length() + 2, 0);
+            mSuppressAtNameLearning = !Character.isWhitespace(codePoint)
+                    && AtNameKt.isAtNameTyping(atNameWord, atNameText);
             if (settingsValues.mAutoCorrectionEnabledPerUserSettings
                     && Suggest.shouldCodePointAutocorrect(codePoint)) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
@@ -2072,12 +2070,16 @@ public final class InputLogic {
 
         if (TextUtils.isEmpty(suggestion)) return;
         String learningWord = suggestion;
-        if (suggestion.indexOf('@') != -1) {
-            if (AtNameKt.isWholeAtName(suggestion)) {
-                if (mSuppressAtNameLearning || !AtNameKt.hasAtNameLearningBoundary(mConnection.getTextBeforeCursor(suggestion.length() + 1, 0), suggestion)) return;
-                mDictionaryFacilitator.onEmailTyped(suggestion);
+        if (suggestion.indexOf('@') == -1) {
+            final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(suggestion.length() + 2, 0);
+            final String atName = AtNameKt.atNameWordToLearn(suggestion, textBeforeCursor);
+            if (atName != null) {
+                if (mSuppressAtNameLearning) return;
+                mDictionaryFacilitator.onEmailTyped(atName);
                 return;
             }
+        }
+        if (suggestion.indexOf('@') != -1) {
             final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(96, 0);
             learningWord = EmailAddressKt.emailWordToLearn(suggestion, textBeforeCursor);
             if (learningWord == null) return;

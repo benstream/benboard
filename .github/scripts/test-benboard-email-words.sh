@@ -934,8 +934,7 @@ echo "home.then: [$HOME_THEN]"
 printf '%s' "$HOME_THEN" | grep -Fq "Home. " || fail "missing space after a full stop: [$HOME_THEN]"
 clear_text_box
 type_word "hello"
-press_space
-press_space
+"$ADB" shell 'input tap 720 3028; input tap 720 3028'
 sleep 0.5
 DOUBLE=$(read_text_box)
 echo "double space: [$DOUBLE]"
@@ -1170,6 +1169,23 @@ tap_at
 type_word "zqxf"
 sleep 2
 assert_no_side_at_name "zqxf" "@zqxfirst" "at-name-dot-cutoff"
+# A blocked word must not come back as an @name.
+clear_text_box
+tap_at
+type_word "qzxblock"
+press_space
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found for at-name blacklist"
+scroll_tap "Word Blacklist" || fail "Word Blacklist not found for at-name blacklist"
+tap_text "Add to blacklist" 10 || fail "Blacklist add field not found for at-name blacklist"
+"$ADB" shell input text "qzxblock"
+sleep 1
+BLOCK_ADD=$(python3 "$UI" wait_right "Add to blacklist" 10) || fail "Blacklist add button not found for at-name blacklist"
+"$ADB" shell input tap $BLOCK_ADD
+sleep 1
+assert_no_side_at_name "qzxbl" "@qzxblock" "at-name-blocked"
 # A picked suggestion followed by @ keeps a space.
 clear_text_box
 type_word "hello"
