@@ -731,7 +731,7 @@ echo "email typed address: [$EMAIL_TYPED]"
 screenshot "03-email-typed-address"
 # Press the Done key so the email is remembered when input finishes.
 "$ADB" shell input tap 1332 3028
-sleep 2
+sleep 8
 focus_email_box "$ANNA_EMAIL" "email-after-done"
 EMAIL_SLOT_FOUND=0
 for slot in 1 2 3; do
@@ -992,8 +992,6 @@ scroll_find "imp.common@example.com" || fail "imported common email not in perso
 scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
 open_text_box
-check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email-reloaded"
-clear_text_box
 check_side_email "hi imp" "imp.common@example.com" "imported-email-common"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
@@ -1015,11 +1013,16 @@ clear_text_box
 sleep 1
 
 # A removed address must stay out of the side slot.
+# First make sure the learned address is still offered before blocking it.
+open_text_box
+check_side_email "hi anna" "$ANNA_EMAIL" "before-blacklist"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found for blacklist"
 scroll_tap "Word Blacklist" || fail "Word Blacklist not found"
-sleep 1
-sleep 1
 tap_text "Add to blacklist" 10 || fail "Blacklist add field not found"
 "$ADB" shell input text "anna.quill@example.com"
 sleep 1

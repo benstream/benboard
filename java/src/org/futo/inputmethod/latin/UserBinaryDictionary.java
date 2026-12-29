@@ -170,6 +170,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     }
 
 
+    @Override
     public void loadInitialContentsLocked() {
         loadWholeEmailAddressesLocked();
         // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
