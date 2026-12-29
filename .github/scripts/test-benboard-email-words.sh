@@ -561,7 +561,7 @@ check_side_at_name() {
   local prefix="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
     clear_text_box
-    "$ADB" shell input text "@"
+    tap_at
     type_word "$prefix"
     sleep 2
     tap_suggestion_slot "$slot"
@@ -959,13 +959,13 @@ sleep 1
 # 11. @names are learned and offered in a side slot.
 open_text_box
 clear_text_box
-"$ADB" shell input text "@"
-type_word "examplename"
+tap_at
+type_word "qzxatname"
 press_space
 NAME_TYPED=$(read_text_box)
 echo "typed at name: [$NAME_TYPED]"
-printf '%s' "$NAME_TYPED" | grep -Fq "@examplename" || fail "at name was not typed whole: [$NAME_TYPED]"
-check_side_at_name "exa" "@examplename" "at-name"
+printf '%s' "$NAME_TYPED" | grep -Fq "@qzxatname" || fail "at name was not typed whole: [$NAME_TYPED]"
+check_side_at_name "qzx" "@qzxatname" "at-name"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
