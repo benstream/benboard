@@ -334,9 +334,45 @@ pick_emoji_after_word() {
   sleep 0.8
 }
 
+read_dev_edit_text() {
+  local xml=""
+  for i in 1 2 3; do
+    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
+    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
+    if [ -n "$xml" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+  printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except Exception:
+    sys.exit(0)
+texts = []
+for node in root.iter("node"):
+    if node.attrib.get("class") == "android.widget.EditText":
+        t = node.attrib.get("text", "")
+        if t:
+            texts.append(t)
+print(" | ".join(texts))
+'
+}
+
+open_dev_search_field() {
+  "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-search.log" 2>&1 || true
+  sleep 2
+  local coords
+  coords=$(python3 "$UI" wait "auto correct search" 20) || fail "auto correct search field not found"
+  "$ADB" shell input tap $coords
+  wait_keyboard || fail "keyboard not visible for the search text field"
+  sleep 1
+}
+
 search_pick_after_word() {
   local word="$1" query="$2" label="$3" coords text
-  open_text_box
+  open_dev_search_field
   clear_text_box
   type_word "$word"
   press_space
@@ -351,14 +387,14 @@ search_pick_after_word() {
   echo "search result cell ($label): $coords"
   "$ADB" shell input tap $coords
   sleep 0.8
-  text=$(read_text_box)
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 0.8
+  text=$(read_dev_edit_text)
   echo "search pick after $word ($label): [$text]"
   printf '%s' "$text" | grep -Fqi "$word" || fail "word $word lost after search pick ($label): [$text]"
   SEARCH_PICKED_EMOJI=$(printf '%s' "$text" | python3 -c 'import sys; s=sys.stdin.read(); print("".join(c for c in s if ord(c) > 127), end="")')
   echo "search picked emoji ($label): [$SEARCH_PICKED_EMOJI]"
   [ -n "$SEARCH_PICKED_EMOJI" ] || fail "search pick did not insert an emoji ($label): [$text]"
-  "$ADB" shell input keyevent KEYCODE_BACK
-  sleep 0.8
   "$ADB" shell input keyevent KEYCODE_BACK
   sleep 0.8
 }

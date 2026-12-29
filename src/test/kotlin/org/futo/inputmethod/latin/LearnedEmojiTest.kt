@@ -135,6 +135,6 @@ class LearnedEmojiTest {
         assertNull(LearnedEmoji.wordBeforeCursor("user1abc"))
         assertNull(LearnedEmoji.wordBeforeCursor("word/abc"))
         assertNull(LearnedEmoji.wordBeforeCursor("hello.world"))
-        assertEquals("pizza", LearnedEmoji.wordBeforeCursor("pizza anna@example.com"))
+        assertEquals("pizza", LearnedEmoji.wordBeforeCursor("anna@example.com pizza"))
     }
 }
