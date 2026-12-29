@@ -314,6 +314,8 @@ emu_key() {
 # The first cell of the emoji grid is 😀 both before and after it becomes recent.
 FIRST_EMOJI_FACE_X=80
 FIRST_EMOJI_FACE_Y=2505
+EMOJI_SEARCH_X=880
+EMOJI_SEARCH_Y=2255
 
 pick_emoji_after_word() {
   local word="$1" emoji="$2"
@@ -378,7 +380,7 @@ search_pick_after_word() {
   press_space
   emu_key
   sleep 0.8
-  "$ADB" shell input tap 880 2045
+  "$ADB" shell input tap "$EMOJI_SEARCH_X" "$EMOJI_SEARCH_Y"
   sleep 1
   type_word "$query"
   sleep 1.5
@@ -406,7 +408,7 @@ password_search_pick() {
   press_space
   emu_key
   sleep 0.8
-  "$ADB" shell input tap 880 2045
+  "$ADB" shell input tap "$EMOJI_SEARCH_X" "$EMOJI_SEARCH_Y"
   sleep 1
   type_word "$query"
   sleep 1.5

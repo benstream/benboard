@@ -77,6 +77,7 @@ def main():
                 count += 1
         counts.append((y, count))
 
+    bands = []
     band_start = None
     band_end = None
     gap = 0
@@ -89,7 +90,17 @@ def main():
         elif band_start is not None:
             gap += 1
             if gap > 4:
-                break
+                bands.append((band_start, band_end))
+                band_start = None
+                band_end = None
+    if band_start is not None:
+        bands.append((band_start, band_end))
+
+    band_start = band_end = None
+    for a, b in bands:
+        if b - a >= 50:
+            band_start, band_end = a, b
+            break
     if band_start is None:
         print("no emoji found", file=sys.stderr)
         sys.exit(1)
