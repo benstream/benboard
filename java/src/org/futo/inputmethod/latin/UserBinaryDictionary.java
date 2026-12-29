@@ -141,8 +141,37 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     }
 
     @Override
-    public void loadInitialContentsLocked() {
+    void loadBinaryDictionaryLocked() {
+        super.loadBinaryDictionaryLocked();
+        loadWholeEmailAddressesLocked();
+    }
+
+    private void loadWholeEmailAddressesLocked() {
         mWholeEmailAddresses.clear();
+        Cursor cursor = null;
+        try {
+            cursor = mContext.getContentResolver().query(Words.CONTENT_URI,
+                    new String[] { Words.WORD }, null, null, null);
+            if (cursor != null) {
+                final int indexWord = cursor.getColumnIndex(Words.WORD);
+                while (cursor.moveToNext()) {
+                    final String word = cursor.getString(indexWord);
+                    if (word != null && EmailAddressKt.isWholeEmailAddress(word)
+                            && !mWholeEmailAddresses.contains(word)) {
+                        mWholeEmailAddresses.add(word);
+                    }
+                }
+            }
+        } catch (final SQLiteException e) {
+            Log.e(TAG, "SQLiteException in the remote User dictionary process.", e);
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+    }
+
+
+    public void loadInitialContentsLocked() {
+        loadWholeEmailAddressesLocked();
         // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
         // "en_US_foo_bar_qux" => ["en", "US", "foo_bar_qux"] because of the limit of 3.
         // This is correct for locale processing.
@@ -250,9 +279,6 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             final int indexShortcut = hasShortcutColumn ? cursor.getColumnIndex(Words.SHORTCUT) : 0;
             final int indexFrequency = cursor.getColumnIndex(Words.FREQUENCY);
             while (!cursor.isAfterLast()) {
-                final String word = cursor.getString(indexWord);
-                if (EmailAddressKt.isWholeEmailAddress(word) && !mWholeEmailAddresses.contains(word)) {
-                    mWholeEmailAddresses.add(word);
                 }
                 final String shortcut = hasShortcutColumn ? cursor.getString(indexShortcut) : null;
                 final int frequency = cursor.getInt(indexFrequency);

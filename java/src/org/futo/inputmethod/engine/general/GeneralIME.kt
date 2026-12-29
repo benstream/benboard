@@ -498,7 +498,9 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             inputLogic.mWordComposer.getComposedDataSnapshot(), keyboard,
             SettingsValuesForSuggestion(settings.current.mBlockPotentiallyOffensive, settings.current.mTransformerPredictionEnabled)
         ) ?: return
-        val best = completions.maxByOrNull { it.mScore } ?: return
+        val allowed = completions.filter { suggestionBlacklist.isWordOk(it.mWord) }
+        if (allowed.isEmpty()) return
+        val best = allowed.maxByOrNull { it.mScore } ?: return
         val list = words.mSuggestedWordInfoList
         if (list.size < 2) return
         if (list.any { it.mWord.equals(best.mWord, ignoreCase = true) }) return

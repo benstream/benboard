@@ -331,7 +331,7 @@ key_x() {
   case "$1" in
     q) echo 62;; w) echo 206;; e) echo 350;; r) echo 494;; t) echo 638;; y) echo 782;; u) echo 926;; i) echo 1070;; o) echo 1214;; p) echo 1358;;
     a) echo 134;; s) echo 278;; d) echo 422;; f) echo 566;; g) echo 710;; h) echo 854;; j) echo 998;; k) echo 1142;; l) echo 1286;;
-    z) echo 274;; x) echo 434;; c) echo 594;; v) echo 754;; b) echo 914;; n) echo 1074;; m) echo 1234;;
+    z) echo 288;; x) echo 432;; c) echo 576;; v) echo 720;; b) echo 864;; n) echo 1008;; m) echo 1152;;
   esac
 }
 
@@ -351,15 +351,6 @@ type_word() {
     x=$(key_x "$ch")
     y=$(key_y "$ch")
     "$ADB" shell input tap "$x" "$y"
-    sleep 0.12
-  done
-}
-
-type_word_keyevent() {
-  local word="$1" i ch
-  for ((i=0; i<${#word}; i++)); do
-    ch="${word:$i:1}"
-    "$ADB" shell input keyevent "KEYCODE_$(printf '%s' "$ch" | tr '[:lower:]' '[:upper:]')"
     sleep 0.12
   done
 }
@@ -520,10 +511,7 @@ completion_slot_text() {
   clear_text_box
   for word in $context; do
     if [ "$first" = "1" ]; then first=0; else press_space; fi
-    case "$word" in
-      anna|ann) type_word_keyevent "$word" ;;
-      *) type_word "$word" ;;
-    esac
+    type_word "$word"
   done
   sleep 2
   tap_suggestion_slot "$slot"
@@ -1003,6 +991,11 @@ scroll_find "examplename@example.com" || fail "vocabulary email not in personal 
 scroll_find "imp.common@example.com" || fail "imported common email not in personal dictionary"
 scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
+open_text_box
+check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email-reloaded"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 sleep 2
 open_text_box
@@ -1033,6 +1026,25 @@ if python3 "$UI" has "Remove imported SwiftKey words and phrases" 3; then
 fi
 open_text_box
 assert_no_completion_slot_any "hi imp" "imp.common@example.com" "imported-email-common-removed"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# A removed address must stay out of the side slot.
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_text_box
+clear_text_box
+type_word "hi"
+press_space
+type_word "anna"
+sleep 2
+"$ADB" shell input swipe 300 2160 300 2160 1200
+sleep 1
+python3 "$UI" has_text "Blacklist the word" 5 || fail "blacklist dialog not shown for removed address"
+tap_exact "Blacklist" 10 || fail "Blacklist option not found"
+sleep 1
+assert_no_completion_slot_any "hi anna" "$ANNA_EMAIL" "removed-address"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
