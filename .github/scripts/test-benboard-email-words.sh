@@ -1161,15 +1161,15 @@ sleep 1
 open_text_box
 clear_text_box
 tap_at
-type_word "first"
+type_word "zqxfirst"
 tap_period
 type_word "last"
 press_space
 clear_text_box
 tap_at
-type_word "fir"
+type_word "zqxf"
 sleep 2
-assert_no_side_at_name "fir" "@first" "at-name-dot-cutoff"
+assert_no_side_at_name "zqxf" "@zqxfirst" "at-name-dot-cutoff"
 # A picked suggestion followed by @ keeps a space.
 clear_text_box
 type_word "hello"
