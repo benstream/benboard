@@ -196,25 +196,15 @@ scroll_tap() {
   return 1
 }
 
-open_action_bar_and_find() {
-  local text="$1" coords y
-  tap_text "Open Action Bar" 5 || return 1
+toggle_incognito() {
+  "$ADB" shell input tap 50 2226
   sleep 1
-  if coords=$(python3 "$UI" wait_text "All Actions" 5); then
-    y=${coords##* }
-    for i in 1 2 3; do
-      if python3 "$UI" has_text "$text" 2; then
-        return 0
-      fi
-      "$ADB" shell input swipe 1200 "$y" 300 "$y" 300
-      sleep 1
-    done
-  fi
-  if python3 "$UI" has_text "$text" 2; then
-    return 0
-  fi
-  echo "UI text not found in action bar: $text" >&2
-  return 1
+  "$ADB" shell input swipe 1200 2226 300 2226 300
+  sleep 1
+  "$ADB" shell input tap 1342 2226
+  sleep 1
+  "$ADB" shell input tap 50 2356
+  sleep 1
 }
 
 scroll_top() {
@@ -947,27 +937,13 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
       sleep 5
       mark_step "36-light-suggestions"
       "$ADB" exec-out screencap -p > "$OUT/36-light-suggestions.png"
-      if open_action_bar_and_find "Incognito Mode"; then
-        tap_text "Incognito Mode" 5 || true
-        sleep 1
-        if python3 "$UI" has_text "Close Action Bar" 2; then
-          tap_text "Close Action Bar" 3 || true
-          sleep 1
-        fi
-      fi
+      toggle_incognito
       clear_text_box
       type_hello
       sleep 5
       mark_step "38-light-incognito-suggestions"
       "$ADB" exec-out screencap -p > "$OUT/38-light-incognito-suggestions.png"
-      if open_action_bar_and_find "Incognito Mode"; then
-        tap_text "Incognito Mode" 5 || true
-        sleep 1
-        if python3 "$UI" has_text "Close Action Bar" 2; then
-          tap_text "Close Action Bar" 3 || true
-          sleep 1
-        fi
-      fi
+      toggle_incognito
       clear_text_box
       sleep 0.5
       "$ADB" shell input swipe 360 3028 360 3028 900
