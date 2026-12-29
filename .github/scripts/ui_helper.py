@@ -209,9 +209,9 @@ def main():
     elif cmd == "wait_exact":
         node, xml = wait_for(text, timeout, exact=True)
     elif cmd == "wait_low":
+        node, xml = wait_for_low(text, timeout, exact=True)
     elif cmd == "wait_right":
         node, xml = wait_for_right(text, timeout)
-        node, xml = wait_for_low(text, timeout, exact=True)
     elif cmd == "class":
         node, xml = wait_for_class(text, timeout)
     elif cmd == "class_left":
