@@ -259,6 +259,20 @@ require_nonempty_text() {
   fi
 }
 
+emoji_chars_in() {
+  printf '%s' "$1" | python3 -c 'import sys; s=sys.stdin.read(); print("".join(c for c in s if ord(c) > 127), end="")'
+}
+
+require_no_emoji() {
+  local text="$1" label="$2" found
+  require_nonempty_text "$text" "$label"
+  found=$(emoji_chars_in "$text")
+  if [ -n "$found" ]; then
+    screenshot "unexpected-emoji-$label"
+    fail "unexpected emoji [$found] in [$text] ($label)"
+  fi
+}
+
 read_password_box_bullets() {
   local xml=""
   for i in 1 2 3; do
@@ -496,11 +510,8 @@ screenshot "02-before-learning"
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-require_nonempty_text "$TEXT" "before-learning"
 echo "side slot after zorblax before learning: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "😀"; then
-  fail "😀 was offered for zorblax before anyone picked it: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "before-learning"
 clear_text_box
 type_word "zorblax"
 press_space
@@ -576,9 +587,7 @@ sleep 0.5
 TEXT=$(read_text_box)
 echo "after space with learned word: [$TEXT]"
 printf '%s' "$TEXT" | grep -Fqi "zorblax" || fail "typed word lost after space: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "😀"; then
-  fail "space inserted the learned emoji: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "space-with-learned-word"
 clear_text_box
 type_word "zorblax"
 tap_period
@@ -586,9 +595,7 @@ sleep 0.5
 TEXT=$(read_text_box)
 echo "after full stop with learned word: [$TEXT]"
 printf '%s' "$TEXT" | grep -Fqi "zorblax" || fail "typed word lost after full stop: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "😀"; then
-  fail "full stop inserted the learned emoji: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "full-stop-with-learned-word"
 # Autocorrect still works as before.
 clear_text_box
 type_word "teh"
@@ -636,12 +643,8 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-require_nonempty_text "$TEXT" "password-learned"
 echo "password word side slot in a normal box: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "😀"; then
-  screenshot "04-password-learned"
-  fail "an emoji picked in a password box was learned: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "password-learned"
 screenshot "04-password-not-learned"
 
 # 6b. Searching in the emoji panel from a password box also learns nothing.
@@ -654,12 +657,8 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-require_nonempty_text "$TEXT" "password-search-learned"
 echo "password search word side slot in a normal box: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI"; then
-  screenshot "04b-password-search-learned"
-  fail "an emoji picked while searching in a password box was learned: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "password-search-learned"
 screenshot "04b-password-search-not-learned"
 
 # 7. Turning Personalized suggestions off clears the learned emoji, like learned words.
@@ -693,12 +692,8 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-require_nonempty_text "$TEXT" "cleared"
 echo "zorblax side slot after clearing: [$TEXT]"
-if printf '%s' "$TEXT" | grep -Fq "😀"; then
-  screenshot "05-not-cleared"
-  fail "learned emoji still offered after personalized suggestions were cleared: [$TEXT]"
-fi
+require_no_emoji "$TEXT" "cleared"
 screenshot "05-cleared"
 
 echo "emoji learning test done"
