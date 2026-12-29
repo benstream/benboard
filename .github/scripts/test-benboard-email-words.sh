@@ -1090,10 +1090,6 @@ echo "typed at name: [$NAME_TYPED]"
 printf '%s' "$NAME_TYPED" | grep -Fq "@qzxatname" || fail "at name was not typed whole: [$NAME_TYPED]"
 check_side_at_name "qzx" "@qzxatname" "at-name"
 clear_text_box
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
-
-clear_text_box
 tap_at
 type_word "hom"
 sleep 2
