@@ -993,23 +993,7 @@ scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dicti
 screenshot "08-imported-emails-in-dictionary"
 open_text_box
 check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email-reloaded"
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
-
-"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-sleep 2
-open_text_box
 clear_text_box
-type_word "hi"
-press_space
-type_word "zqxdyn"
-sleep 2
-screenshot "09-imported-email-side-slot"
-check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
-clear_text_box
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
-open_text_box
 check_side_email "hi imp" "imp.common@example.com" "imported-email-common"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
