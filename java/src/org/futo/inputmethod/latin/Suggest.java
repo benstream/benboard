@@ -177,13 +177,15 @@ public final class Suggest {
         if (allowSideEmailCompletion) {
             final ArrayList<SuggestedWordInfo> resultCopy = new ArrayList<>(suggestionResults);
             for (final SuggestedWordInfo info : resultCopy) {
-                if (info.mWord == null || info.mWord.indexOf('@') <= 0) continue;
-                if (!EmailAddressKt.isWholeEmailAddress(info.mWord)) continue;
+                if (info.mWord == null || info.mWord.indexOf('@') < 0) continue;
+                if (!EmailAddressKt.isWholeEmailAddress(info.mWord) && !AtNameKt.isWholeAtName(info.mWord)) continue;
                 suggestionResults.remove(info);
-                if (typedWordString.length() >= 3 && typedWordString.indexOf('@') < 0
+                final boolean atNameTyped = typedWordString.startsWith("@");
+                if (typedWordString.length() >= 3 && (atNameTyped || typedWordString.indexOf('@') < 0)
                         && info.mWord.length() > typedWordString.length()
                         && info.mWord.regionMatches(true, 0, typedWordString, 0, typedWordString.length())) {
                     emailCompletions.add(info);
+                }
                 }
             }
         }

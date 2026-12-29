@@ -280,6 +280,14 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         if(email == null) return;
 
+        if (at == 0) {
+            if (!AtNameKt.isWholeAtName(email)) return;
+            if (mEmailDictionary != null) {
+                mEmailDictionary.addEntryNow(NgramContext.BEGINNING_OF_SENTENCE, 32, email);
+            }
+            return;
+        }
+
         int at = email.indexOf('@');
         if (at <= 0) return;
         if (at != email.lastIndexOf('@')) return;
@@ -873,8 +881,9 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                     } else {
                         final String typedWord = composedData.mTypedWord;
                         if (typedWord == null || typedWord.length() < 3
-                                || typedWord.indexOf('@') >= 0
+                                || (typedWord.indexOf('@') >= 0 && !typedWord.startsWith("@"))
                                 || suggestion.mWord.length() <= typedWord.length()
+                                || !(EmailAddressKt.isWholeEmailAddress(suggestion.mWord) || AtNameKt.isWholeAtName(suggestion.mWord))
                                 || !suggestion.mWord.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
                         emailDictionarySuggestions.add(suggestion);
                     }

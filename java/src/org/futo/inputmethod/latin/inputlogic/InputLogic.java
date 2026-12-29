@@ -36,6 +36,7 @@ import org.futo.inputmethod.keyboard.Keyboard;
 import org.futo.inputmethod.keyboard.KeyboardSwitcher;
 import org.futo.inputmethod.latin.BinaryDictionary;
 import org.futo.inputmethod.latin.DictionaryFacilitator;
+import org.futo.inputmethod.latin.AtNameKt;
 import org.futo.inputmethod.latin.EmailAddressKt;
 import org.futo.inputmethod.latin.LastComposedWord;
 import org.futo.inputmethod.latin.NgramContext;
@@ -1072,6 +1073,20 @@ public final class InputLogic {
         final int codePoint = event.mCodePoint;
         mSpaceState = SpaceState.NONE;
 
+        if (codePoint == '@'
+                && !inputTransaction.mSettingsValues.mInputAttributes.mIsEmailField
+                && !inputTransaction.mSettingsValues.mInputAttributes.mIsPasswordField
+                && !mWordComposer.isComposingWord()
+                && inputTransaction.mSettingsValues.needsToLookupSuggestions()) {
+            mWordComposer.applyProcessedEvent(event);
+            if (mWordComposer.isSingleLetter()) {
+                mWordComposer.setCapitalizedModeAtStartComposingTime(inputTransaction.mShiftState);
+            }
+            setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
+            inputTransaction.setRequiresUpdateSuggestions();
+            return;
+        }
+
         if(codePoint == Constants.CODE_SPACE
                 && inputTransaction.mSpaceState == SpaceState.ANTIPHANTOM) {
             startDoubleSpacePeriodCountdown(inputTransaction);
@@ -2060,6 +2075,10 @@ public final class InputLogic {
         if (TextUtils.isEmpty(suggestion)) return;
         String learningWord = suggestion;
         if (suggestion.indexOf('@') != -1) {
+            if (AtNameKt.isWholeAtName(suggestion)) {
+                mDictionaryFacilitator.onEmailTyped(suggestion);
+                return;
+            }
             final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(96, 0);
             learningWord = EmailAddressKt.emailWordToLearn(suggestion, textBeforeCursor);
             if (learningWord == null) return;

@@ -557,6 +557,29 @@ assert_no_completion_slot_ci() {
   done
 }
 
+check_side_at_name() {
+  local prefix="$1" target="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    clear_text_box
+    "$ADB" shell input text "@"
+    type_word "$prefix"
+    sleep 2
+    tap_suggestion_slot "$slot"
+    sleep 0.8
+    text=$(read_text_box)
+    echo "slot $slot after @$prefix ($label): [$text]"
+    if printf '%s' "$text" | grep -Fq "$target"; then
+      if [ "$slot" = "2" ]; then
+        fail "$label: @name is in the middle slot"
+      fi
+      echo "found $target in side slot $slot ($label): [$text]"
+      return 0
+    fi
+  done
+  fail "expected $target in a side suggestion slot after @$prefix ($label)"
+}
+
+
 # 1. Baseline autocorrect for i and im, before any address is remembered.
 open_text_box
 clear_text_box
@@ -929,6 +952,20 @@ type_word "zqxdyn"
 sleep 2
 screenshot "09-imported-email-side-slot"
 check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 11. @names are learned and offered in a side slot.
+open_text_box
+clear_text_box
+"$ADB" shell input text "@"
+type_word "examplename"
+press_space
+NAME_TYPED=$(read_text_box)
+echo "typed at name: [$NAME_TYPED]"
+printf '%s' "$NAME_TYPED" | grep -Fq "@examplename" || fail "at name was not typed whole: [$NAME_TYPED]"
+check_side_at_name "exa" "@examplename" "at-name"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
