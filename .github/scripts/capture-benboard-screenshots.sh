@@ -867,7 +867,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   sleep 2
   if scroll_tap "Theme" 10; then
     sleep 1
-    if scroll_tap "Light Mode" 10; then
+    if scroll_tap "SwiftKey Light" 10; then
       sleep 1
       "$ADB" shell input keyevent KEYCODE_BACK
       sleep 1
@@ -879,7 +879,65 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
         "$ADB" shell input keyevent KEYCODE_BACK
         sleep 1
       fi
-      scroll_top
+      "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-light-kb.log" 2>&1 || true
+      for i in $(seq 1 30); do
+        IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+        if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+          break
+        fi
+        sleep 1
+      done
+      sleep 1
+      clear_text_box
+      sleep 0.5
+      "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+      sleep 1
+      "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+      sleep 1
+      mark_step "30-light-shift-off"
+      "$ADB" exec-out screencap -p > "$OUT/30-light-shift-off.png"
+      "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+      sleep 1
+      mark_step "31-light-shift-on"
+      "$ADB" exec-out screencap -p > "$OUT/31-light-shift-on.png"
+      "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+      sleep 1
+      mark_step "32-light-caps-lock"
+      "$ADB" exec-out screencap -p > "$OUT/32-light-caps-lock.png"
+      "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
+      sleep 1
+      mark_step "33-light-symbols-page-1"
+      "$ADB" exec-out screencap -p > "$OUT/33-light-symbols-page-1.png"
+      "$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
+      sleep 1
+      mark_step "34-light-symbols-page-2"
+      "$ADB" exec-out screencap -p > "$OUT/34-light-symbols-page-2.png"
+      "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
+      sleep 1
+      "$ADB" shell input swipe "$PERIOD_X" "$BOTTOM_Y" "$PERIOD_X" "$BOTTOM_Y" 1500 &
+      LIGHT_POPUP_PID=$!
+      sleep 0.8
+      mark_step "35-light-period-held"
+      "$ADB" exec-out screencap -p > "$OUT/35-light-period-held.png"
+      wait "$LIGHT_POPUP_PID" || true
+      sleep 0.5
+      clear_text_box
+      type_hello
+      sleep 5
+      mark_step "36-light-suggestions"
+      "$ADB" exec-out screencap -p > "$OUT/36-light-suggestions.png"
+      clear_text_box
+      sleep 0.5
+      "$ADB" shell input swipe 360 3028 360 3028 900
+      sleep 2
+      mark_step "37-light-dictation"
+      "$ADB" exec-out screencap -p > "$OUT/37-light-dictation.png"
+      "$ADB" shell input tap 720 2705
+      sleep 10
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 0.5
+      "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-dark-again.log" 2>&1 || true
+      sleep 2
       if scroll_tap "Theme" 10; then
         sleep 1
         if scroll_tap "SwiftKey Dark" 10; then
@@ -976,6 +1034,9 @@ check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
 check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
+check_different 30-light-shift-off.png 31-light-shift-on.png
+check_different 31-light-shift-on.png 32-light-caps-lock.png
+check_different 33-light-symbols-page-1.png 34-light-symbols-page-2.png
 fi
 
 ls -lh "$OUT"
