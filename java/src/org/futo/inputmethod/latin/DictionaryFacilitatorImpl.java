@@ -864,6 +864,11 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                     mEmailDictionary.getSuggestions(composedData, ngramContextForEmail, proximityInfoHandle, settingsValuesForSuggestion, sessionId, 1.5f, weightOfLangModelVsSpatialModel);
 
             if(dictionarySuggestions != null) {
+                StringBuilder probe = new StringBuilder("emailDict raw: typedLen=" + composedData.mTypedWord.length() + " count=" + dictionarySuggestions.size());
+                for (SuggestedWordInfo si : dictionarySuggestions) {
+                    probe.append(" [len=").append(si.mWord.length()).append(" at=").append(si.mWord.indexOf('@') > 0).append(" prefix=").append(composedData.mTypedWord.length() > 0 && si.mWord.length() > composedData.mTypedWord.length() && si.mWord.regionMatches(true, 0, composedData.mTypedWord, 0, composedData.mTypedWord.length())).append(" score=").append(si.mScore).append("]");
+                }
+                Log.d("EmailProbe", probe.toString());
                 for(int i=0; i<dictionarySuggestions.size(); i++) {
                     SuggestedWordInfo suggestion = dictionarySuggestions.get(i);
                     boolean isSuggestionDomain = !suggestion.mWord.contains("@");
