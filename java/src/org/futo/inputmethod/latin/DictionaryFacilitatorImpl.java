@@ -925,6 +925,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             final ComposedData composedData, final Keyboard keyboard,
             final SettingsValuesForSuggestion settingsValuesForSuggestion) {
         final String typedWord = composedData.mTypedWord;
+        Log.d("SideEmail", "impl typedLen=" + (typedWord == null ? -1 : typedWord.length()) + " emailDict=" + (mEmailDictionary != null));
         if (typedWord == null || typedWord.length() < 3 || typedWord.indexOf('@') >= 0) {
             return null;
         }
@@ -962,6 +963,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         dictionary, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE));
             }
         }
+        Log.d("SideEmail", "impl matches=" + matches.size());
         return matches.isEmpty() ? null : matches;
     }
 
