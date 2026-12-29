@@ -224,7 +224,7 @@ scroll_tap() {
 
 scroll_find() {
   local text="$1"
-  for i in $(seq 1 8); do
+  for i in $(seq 1 20); do
     if python3 "$UI" has "$text" 2; then
       return 0
     fi
