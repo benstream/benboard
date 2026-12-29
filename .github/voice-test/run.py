@@ -17,6 +17,7 @@ SECOND = "My sister bought two loaves of bread and a small cake."
 
 # Keys on a 1440x3120 screen
 COMMA, EMOJI, ENTER, KEY_X = (360, 3028), (215, 3028), (1331, 3028), (432, 2886)
+SPACE, BACKSPACE = (720, 3028), (1333, 2886)
 
 FFMPEG = ["ffmpeg", "-loglevel", "error", "-y"]
 PCM = ["-ar", "44100", "-ac", "1", "-f", "s16le"]
@@ -319,6 +320,35 @@ def typing(kind, web):
     check(f"{kind}: typing loses and repeats nothing", share >= 0.6 and len(words(final)) <= 1.25 * len(words(SPOKEN)), f"{share:.0%}: {final}")
 
 
+def keys_while_speaking(kind, web):
+    """Presses a letter, space and Backspace in the middle of the speech and records what happens."""
+    for name, point in (("letter", KEY_X), ("space", SPACE), ("backspace", BACKSPACE)):
+        open_boxes(web)
+        listen()
+        speech = Speech()
+        wait_for_words(4)
+        before = text()
+        pressed = time.time()
+        tap(point)
+        time.sleep(0.5)
+        just_after = text()
+        speech.wait()
+        time.sleep(1)
+        final = stop_listening()
+        after_events = [(round(t - pressed, 1), value) for t, k, value in events if k == "text" and t >= pressed][:6]
+        if name == "letter":
+            landed = just_after == before + "x" or just_after == before + "X"
+        elif name == "space":
+            landed = just_after == before + " "
+        else:
+            landed = len(just_after) < len(before) and before.startswith(just_after.rstrip())
+        kept = final.startswith(before) if name != "backspace" else final.startswith(before[:-1])
+        check(f"{kind}: {name} while speaking: key lands", landed, f"before {before!r}, after {just_after!r}")
+        check(f"{kind}: {name} while speaking: words stay", kept, f"before {before!r}, final {final!r}")
+        check(f"{kind}: {name} while speaking: speech after it", len(words(final)) <= len(words(SPOKEN)) + 2,
+              f"{len(words(final))} words: {final} | after key: {after_events}")
+
+
 def cursor_moved(kind, web):
     open_boxes(web)
     do("set", "END")
@@ -576,8 +606,8 @@ def main():
     threading.Thread(target=follow_boxes, daemon=True).start()
     steps = []
     for kind, web in (("Android box", False), ("Browser box", True)):
-        for step in (words_and_stop, typing, cursor_moved, send_while_listening, enter, restart_while_finishing,
-                     other_field_while_finishing):
+        for step in (words_and_stop, typing, keys_while_speaking, cursor_moved, send_while_listening, enter,
+                     restart_while_finishing, other_field_while_finishing):
             steps.append(lambda step=step, kind=kind, web=web: step(kind, web))
     steps += [pauses, long_talk, ways_to_stop, voice_window, private_log]
     if not sound_arrives() or "SOUND_ONLY" in os.environ:
