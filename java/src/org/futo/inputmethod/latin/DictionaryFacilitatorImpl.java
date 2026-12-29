@@ -280,6 +280,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         if(email == null) return;
 
+        int at = email.indexOf('@');
         if (at == 0) {
             if (!AtNameKt.isWholeAtName(email)) return;
             if (mEmailDictionary != null) {
@@ -288,7 +289,6 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             return;
         }
 
-        int at = email.indexOf('@');
         if (at <= 0) return;
         if (at != email.lastIndexOf('@')) return;
         if (at == email.length() - 1) return;
