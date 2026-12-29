@@ -5,18 +5,18 @@ fun isWholeAtName(text: String): Boolean {
     val name = text.substring(1)
     if (name.length > 64) return false
     if (name.first() == '-' || name.last() == '-') return false
-    var hasLetterOrDigit = false
+    var hasLetter = false
     var i = 0
     while (i < name.length) {
         val cp = name.codePointAt(i)
         if (Character.isLetterOrDigit(cp)) {
-            hasLetterOrDigit = true
+            if (Character.isLetter(cp)) hasLetter = true
         } else if (cp != '_'.code && cp != '-'.code) {
             return false
         }
         i += Character.charCount(cp)
     }
-    return hasLetterOrDigit
+    return hasLetter
 }
 
 fun isAtNameStartBoundary(codePoint: Int): Boolean {
