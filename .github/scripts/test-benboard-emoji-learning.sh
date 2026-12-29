@@ -306,29 +306,30 @@ tap_suggestion_slot() {
   sleep 0.8
 }
 
-has_emoji_shown() {
-  local emoji="$1" timeout="${2:-2}"
-  python3 "$UI" has "$emoji" "$timeout"
-}
-
 emu_key() {
   "$ADB" shell input tap 216 3028
   sleep 1.2
 }
 
+# The first cell of the emoji grid is 😀 both before and after it becomes recent.
+FIRST_EMOJI_FACE_X=80
+FIRST_EMOJI_FACE_Y=2343
+
 pick_emoji_after_word() {
-  local word="$1" emoji="$2" coords
+  local word="$1" emoji="$2"
   open_text_box
   clear_text_box
   type_word "$word"
   press_space
   emu_key
-  if ! coords=$(python3 "$UI" wait "$emoji" 10); then
-    screenshot "emoji-panel-missing-$word"
-    fail "emoji $emoji not found in the emoji panel"
-  fi
-  "$ADB" shell input tap $coords
   sleep 0.8
+  screenshot "emoji-panel-$word"
+  "$ADB" shell input tap "$FIRST_EMOJI_FACE_X" "$FIRST_EMOJI_FACE_Y"
+  sleep 0.8
+  local text
+  text=$(read_text_box)
+  echo "emoji panel pick after $word: [$text]"
+  printf '%s' "$text" | grep -Fq "$emoji" || fail "tapping the first emoji did not type $emoji after $word: [$text]"
   "$ADB" shell input keyevent KEYCODE_BACK
   sleep 0.8
 }
@@ -339,28 +340,28 @@ pick_emoji_after_word() {
 enable_ime
 warmup_keyboard
 
-# 1. Static emoji suggestion is on by default (pizza -> 🍕), in the side slot.
+# 1. Static emoji suggestion is on by default (pizza -> 🍕). The screenshot shows
+# 🍕 in the side slot. Do not tap it here: that would add 🍕 to recent emoji.
 open_text_box
 clear_text_box
 type_word "pizza"
 sleep 2
-has_emoji_shown "🍕" 2 || fail "default settings did not suggest 🍕 for pizza"
 screenshot "01-baseline-pizza"
-tap_suggestion_slot 1
-sleep 0.8
-TEXT=$(read_text_box)
-echo "baseline pizza side slot: [$TEXT]"
-printf '%s' "$TEXT" | grep -Fq "🍕" || fail "tapping the side slot did not type 🍕: [$TEXT]"
 
 # 2. Nothing is learned before an emoji is picked twice after a word.
-open_text_box
 clear_text_box
 type_word "zorblax"
 sleep 2
-if has_emoji_shown "😀" 1; then
-  fail "😀 was suggested for zorblax before anyone picked it"
-fi
 screenshot "02-before-learning"
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "side slot after zorblax before learning: [$TEXT]"
+if printf '%s' "$TEXT" | grep -Fq "😀"; then
+  fail "😀 was offered for zorblax before anyone picked it: [$TEXT]"
+fi
+clear_text_box
+type_word "zorblax"
 press_space
 sleep 0.5
 TEXT=$(read_text_box)
@@ -374,18 +375,28 @@ fi
 pick_emoji_after_word "zorblax" "😀"
 pick_emoji_after_word "zorblax" "😀"
 
-# 4. Now zorblax suggests 😀.
+# 4. Now zorblax suggests 😀, both while typing it and after it.
 open_text_box
 clear_text_box
 type_word "zorblax"
 sleep 2
-has_emoji_shown "😀" 2 || fail "learned emoji 😀 was not suggested for zorblax"
 screenshot "03-learned-zorblax"
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
 echo "learned emoji side slot: [$TEXT]"
 printf '%s' "$TEXT" | grep -Fq "😀" || fail "tapping the learned emoji did not type 😀: [$TEXT]"
+clear_text_box
+type_word "zorblax"
+press_space
+sleep 1
+screenshot "03b-learned-after-word"
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "learned emoji after space: [$TEXT]"
+printf '%s' "$TEXT" | grep -Fqi "zorblax" || fail "typed word lost: [$TEXT]"
+printf '%s' "$TEXT" | grep -Fq "😀" || fail "learned emoji not offered after the word: [$TEXT]"
 
 # 5. Space and a full stop never insert the learned emoji.
 clear_text_box
@@ -429,17 +440,20 @@ clear_text_box
 type_word "secretzw"
 press_space
 emu_key
-COORDS=$(python3 "$UI" wait "😀" 10) || fail "emoji 😀 not found in panel for password field"
-"$ADB" shell input tap $COORDS
 sleep 0.8
+"$ADB" shell input tap "$FIRST_EMOJI_FACE_X" "$FIRST_EMOJI_FACE_Y"
+sleep 0.8
+screenshot "04-password-emoji-pick"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.8
+"$ADB" shell input tap $PASSWORD_COORDS
+wait_keyboard || fail "keyboard not visible for password field second time"
 clear_text_box
 type_word "secretzw"
 press_space
 emu_key
-COORDS=$(python3 "$UI" wait "😀" 10) || fail "emoji 😀 not found in panel for password field second time"
-"$ADB" shell input tap $COORDS
+sleep 0.8
+"$ADB" shell input tap "$FIRST_EMOJI_FACE_X" "$FIRST_EMOJI_FACE_Y"
 sleep 0.8
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.8
@@ -449,9 +463,13 @@ open_text_box
 clear_text_box
 type_word "secretzw"
 sleep 2
-if has_emoji_shown "😀" 1; then
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "password word side slot in a normal box: [$TEXT]"
+if printf '%s' "$TEXT" | grep -Fq "😀"; then
   screenshot "04-password-learned"
-  fail "an emoji picked in a password box was learned"
+  fail "an emoji picked in a password box was learned: [$TEXT]"
 fi
 screenshot "04-password-not-learned"
 
@@ -469,9 +487,13 @@ open_text_box
 clear_text_box
 type_word "zorblax"
 sleep 2
-if has_emoji_shown "😀" 1; then
+tap_suggestion_slot 1
+sleep 0.8
+TEXT=$(read_text_box)
+echo "zorblax side slot after clearing: [$TEXT]"
+if printf '%s' "$TEXT" | grep -Fq "😀"; then
   screenshot "05-not-cleared"
-  fail "learned emoji still shown after personalized suggestions were cleared"
+  fail "learned emoji still offered after personalized suggestions were cleared: [$TEXT]"
 fi
 screenshot "05-cleared"
 

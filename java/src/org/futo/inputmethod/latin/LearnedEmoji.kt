@@ -49,7 +49,10 @@ object LearnedEmoji {
         val all = parse(stored)
         val counts = all.remove(normalized) ?: linkedMapOf()
         counts[emoji] = (counts[emoji] ?: 0) + 1
-        val kept = counts.entries.sortedByDescending { it.value }.take(MAX_EMOJIS_PER_WORD)
+        val kept = counts.entries.sortedWith(
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenByDescending { it.key == emoji }
+        ).take(MAX_EMOJIS_PER_WORD)
             .associateTo(linkedMapOf()) { it.key to it.value }
         all[normalized] = kept
         while (all.size > MAX_WORDS) {
