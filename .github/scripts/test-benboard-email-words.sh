@@ -355,6 +355,15 @@ type_word() {
   done
 }
 
+type_word_keyevent() {
+  local word="$1" i ch
+  for ((i=0; i<${#word}; i++)); do
+    ch="${word:$i:1}"
+    "$ADB" shell input keyevent "KEYCODE_$(printf '%s' "$ch" | tr '[:lower:]' '[:upper:]')"
+    sleep 0.12
+  done
+}
+
 press_space() {
   "$ADB" shell input tap 720 3028
   sleep 0.4
@@ -511,7 +520,10 @@ completion_slot_text() {
   clear_text_box
   for word in $context; do
     if [ "$first" = "1" ]; then first=0; else press_space; fi
-    type_word "$word"
+    case "$word" in
+      anna|ann) type_word_keyevent "$word" ;;
+      *) type_word "$word" ;;
+    esac
   done
   sleep 2
   echo "before tap ($context slot $slot): [$(read_text_box)]"
