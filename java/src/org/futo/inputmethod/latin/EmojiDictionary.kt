@@ -3,6 +3,7 @@ package org.futo.inputmethod.latin
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.futo.inputmethod.latin.uix.DataStoreHelper
+import org.futo.inputmethod.latin.uix.LearnedEmojiStore
 import org.futo.inputmethod.latin.uix.SHOW_EMOJI_SUGGESTIONS
 import org.futo.inputmethod.latin.uix.actions.PersistentEmojiState
 import java.util.ArrayList
@@ -26,13 +27,17 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
 
         var emoji: String? = null
         if(!typedWord.isEmpty()) {
+            val word = typedWord.lowercase(mLocale)
             if(isWordValidForShortcut((typedWord)))
-                emoji = PersistentEmojiState.getShortcut(mLocale, typedWord.lowercase(mLocale))
+                emoji = LearnedEmojiStore.suggest(word)
+                    ?: PersistentEmojiState.getShortcut(mLocale, word)
         } else if((ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false) {
             val prevWord = ngramContext?.getNthPrevWord(1)?.toString() ?: ""
             if(!prevWord.isEmpty()) {
+                val word = prevWord.lowercase(mLocale)
                 if(isWordValidForShortcut(prevWord))
-                    emoji = PersistentEmojiState.getShortcut(mLocale, prevWord.lowercase(mLocale))
+                    emoji = LearnedEmojiStore.suggest(word)
+                        ?: PersistentEmojiState.getShortcut(mLocale, word)
             }
         }
 

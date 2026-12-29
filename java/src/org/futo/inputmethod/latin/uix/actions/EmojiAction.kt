@@ -109,6 +109,7 @@ import org.futo.inputmethod.latin.uix.EmojiTracker.getRecentEmojis
 import org.futo.inputmethod.latin.uix.EmojiTracker.resetRecentEmojis
 import org.futo.inputmethod.latin.uix.EmojiTracker.useEmoji
 import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
+import org.futo.inputmethod.latin.uix.LearnedEmojiStore
 import org.futo.inputmethod.latin.uix.LocalManager
 import org.futo.inputmethod.latin.uix.PersistentActionState
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -1180,6 +1181,8 @@ val EmojiAction = Action(
                 val view = LocalView.current
                 PersistentEmojiState.emojis.value?.let { emojis ->
                     EmojiGrid(onClick = {
+                        val textBefore = manager.getLatinIMEForDebug().currentInputConnection
+                            ?.getTextBeforeCursor(64, 0)
                         if(it.category == "ASCII") {
                             manager.typeTextSurroundedByWhitespace(it.emoji)
                         } else {
@@ -1188,6 +1191,10 @@ val EmojiAction = Action(
                         manager.getLifecycleScope().launch {
                             manager.getContext().useEmoji(it.emoji)
                         }
+                        LearnedEmojiStore.rememberTextBefore(
+                            manager.getContext(), textBefore, it.emoji,
+                            manager.getLifecycleScope()
+                        )
                         manager.performHapticAndAudioFeedback(Constants.CODE_EMOJI, view)
                     }, onExit = {
                         manager.closeActionWindow()

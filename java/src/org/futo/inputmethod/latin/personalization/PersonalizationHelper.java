@@ -20,6 +20,7 @@ import android.content.Context;
 import android.util.Log;
 
 import org.futo.inputmethod.latin.common.FileUtils;
+import org.futo.inputmethod.latin.uix.LearnedEmojiStore;
 import org.futo.inputmethod.latin.uix.SwiftKeyPhraseImportStore;
 
 import java.io.File;
@@ -81,6 +82,7 @@ public class PersonalizationHelper {
             }
             sLangUserHistoryDictCache.clear();
             SwiftKeyPhraseImportStore.INSTANCE.clearAll(context);
+            LearnedEmojiStore.clearBlocking(context);
             final File filesDir = context.getFilesDir();
             if (filesDir == null) {
                 Log.e(TAG, "context.getFilesDir() returned null.");
