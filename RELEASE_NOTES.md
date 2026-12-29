@@ -2,14 +2,14 @@ This is an update to benboard, an Android keyboard with a dark, SwiftKey-style l
 
 **benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/).** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-**If you have benboard 1.0, 1.0.1, 1.1 or 1.1.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1) and [1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1).
+**If you have benboard 1.0, 1.0.1, 1.1 or 1.1.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. You also get everything new in the releases after the one you have: [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1), [1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1) and [1.1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1.1).
 
 > [!IMPORTANT]
-> **If you imported your SwiftKey files before 1.2, import them again to add your email addresses.** Earlier versions skipped addresses in `vocabulary.txt` and `dynamic.lm`. Open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick the same files. There's nothing to remove first, and nothing you already imported is added twice. If your earlier import was trimmed to fit, the phrases it left out won't fit this time either; to give them the best chance, choose **Remove imported SwiftKey words and phrases** first, then import again. Words and phrases you typed yourself are kept.
+> **If you imported your SwiftKey files before 1.2, import them again to add your email addresses.** Earlier versions skipped addresses in `vocabulary.txt` and `dynamic.lm`. Open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick the same files. If you last imported `dynamic.lm` in 1.1, choose **Remove imported SwiftKey words and phrases** first, then import both files again: version 1.1.1 added phrases made only of common words, such as "of the", and they may not fit on top of your 1.1 import. Make sure you still have both files before you remove anything. Otherwise there's nothing to remove first, and nothing you already imported is added twice. Words and phrases you typed yourself are kept.
 
 ## What's new
 
-- **Whole email addresses.** When you type an email address, benboard keeps it whole and learns it as one word. After three letters it is offered in a side slot of the suggestion bar, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
+- **Whole email addresses.** When you type an email address in an ordinary text box, benboard keeps it whole and learns it as one word. After three letters it is offered in a side slot of the suggestion bar, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
 - **Addresses from your SwiftKey files.** Whole email addresses in `vocabulary.txt` and `dynamic.lm` are imported with your other words and offered the same way. An address has to be a whole entry in the file.
 
 ## What's fixed
@@ -19,7 +19,7 @@ This is an update to benboard, an Android keyboard with a dark, SwiftKey-style l
 
 ### About email addresses
 
-Addresses are kept on your phone, with nothing learned in password boxes. An address typed straight after a full stop and a space is not learned. Web addresses such as `example.com` and @names are not learned as a whole yet.
+Addresses are kept on your phone, with nothing learned in password boxes. In ordinary text boxes, benboard adds a space after a full stop, so an address with a dot before the @, such as `first.last@example.com`, is split and not learned. It is learned when you type it in an email box or import it. An address typed straight after a full stop and a space is not learned. Web addresses such as `example.com` and @names are not learned as a whole yet.
 
 ### Importing your files
 
