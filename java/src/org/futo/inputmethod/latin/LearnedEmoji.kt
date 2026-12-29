@@ -57,9 +57,17 @@ object LearnedEmoji {
         val previous = counts.remove(emoji) ?: 0
         counts[emoji] = minOf(previous + 1, MAX_COUNT)
         while (counts.size > MAX_EMOJIS_PER_WORD) {
-            val lowest = counts.values.minOrNull() ?: break
-            val victim = counts.entries.firstOrNull { it.value == lowest } ?: break
-            counts.remove(victim.key)
+            var victim: String? = null
+            var lowest = Int.MAX_VALUE
+            for ((key, value) in counts) {
+                if (key == emoji) continue
+                if (value < lowest) {
+                    lowest = value
+                    victim = key
+                }
+            }
+            if (victim == null) break
+            counts.remove(victim)
         }
         all[normalized] = counts
         while (all.size > MAX_WORDS) {

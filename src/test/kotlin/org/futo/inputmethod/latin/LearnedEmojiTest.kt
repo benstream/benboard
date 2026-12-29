@@ -62,6 +62,23 @@ class LearnedEmojiTest {
     }
 
     @Test
+    fun aFourthEmojiCanStillReachTwoPicksWhenThreeOthersAreEstablished() {
+        var stored = ""
+        for (emoji in listOf("🔥", "🍕", "😀")) {
+            stored = LearnedEmoji.record(stored, "pizza", emoji)
+            stored = LearnedEmoji.record(stored, "pizza", emoji)
+        }
+        assertEquals(3, LearnedEmoji.parse(stored)["pizza"]!!.size)
+        stored = LearnedEmoji.record(stored, "pizza", "🎉")
+        assertTrue(LearnedEmoji.parse(stored)["pizza"]!!.containsKey("🎉"))
+        assertFalse(LearnedEmoji.parse(stored)["pizza"]!!.containsKey("🔥"))
+        stored = LearnedEmoji.record(stored, "pizza", "🎉")
+        assertEquals("🎉", LearnedEmoji.suggest(stored, "pizza"))
+        repeat(100) { stored = LearnedEmoji.record(stored, "pizza", "🎉") }
+        assertEquals("🎉", LearnedEmoji.suggest(stored, "pizza"))
+    }
+
+    @Test
     fun aChangedHabitShowsUpAfterAFewPicks() {
         var stored = ""
         repeat(30) { stored = LearnedEmoji.record(stored, "pizza", "🔥") }

@@ -251,6 +251,39 @@ clear_text_box() {
   sleep 0.5
 }
 
+require_nonempty_text() {
+  local text="$1" label="$2"
+  if [ -z "$text" ]; then
+    screenshot "empty-textbox-$label"
+    fail "text box was empty or missing, so the check proves nothing ($label)"
+  fi
+}
+
+read_password_box_bullets() {
+  local xml=""
+  for i in 1 2 3; do
+    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
+    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
+    if [ -n "$xml" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+  printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except Exception:
+    print(0)
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.attrib.get("class") == "android.widget.EditText" and node.attrib.get("password") == "true":
+        print(len(node.attrib.get("text", "")))
+        sys.exit(0)
+print(0)
+'
+}
+
 key_x() {
   case "$1" in
     q) echo 62;; w) echo 206;; e) echo 350;; r) echo 494;; t) echo 638;; y) echo 782;; u) echo 926;; i) echo 1070;; o) echo 1214;; p) echo 1358;;
@@ -401,13 +434,24 @@ search_pick_after_word() {
   sleep 0.8
 }
 
-password_search_pick() {
-  local word="$1" query="$2" label="$3" coords
+pick_search_in_password() {
+  local word="$1" query="$2" label="$3" coords pw before after
+  "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-$label.log" 2>&1 || true
+  sleep 2
+  scroll_find "password next" || fail "password field not found ($label)"
+  pw=$(python3 "$UI" wait "password next" 10) || fail "password field coords not found ($label)"
+  "$ADB" shell input tap $pw
+  wait_keyboard || fail "keyboard not visible for password field ($label)"
+  sleep 1
   clear_text_box
   type_word "$word"
   press_space
+  before=$(read_password_box_bullets)
+  echo "password bullets before pick ($label): $before"
   emu_key
   sleep 0.8
+  screenshot "panel-$label"
+  python3 .github/scripts/find_first_emoji.py "$OUT/panel-$label.png" > /dev/null || fail "emoji panel was not showing before search ($label)"
   "$ADB" shell input tap "$EMOJI_SEARCH_X" "$EMOJI_SEARCH_Y"
   sleep 1
   type_word "$query"
@@ -418,8 +462,14 @@ password_search_pick() {
   "$ADB" shell input tap $coords
   sleep 0.8
   screenshot "search-pick-$label"
-  "$ADB" shell input keyevent KEYCODE_BACK
-  sleep 0.8
+  after=$(read_password_box_bullets)
+  if [ "$after" -le "$before" ]; then
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 0.8
+    after=$(read_password_box_bullets)
+  fi
+  echo "password bullets after pick ($label): $after (before $before)"
+  [ "$after" -gt "$before" ] || fail "search pick $label did not add an emoji to the password box (before $before after $after)"
   "$ADB" shell input keyevent KEYCODE_BACK
   sleep 0.8
 }
@@ -446,6 +496,7 @@ screenshot "02-before-learning"
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
+require_nonempty_text "$TEXT" "before-learning"
 echo "side slot after zorblax before learning: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "😀"; then
   fail "😀 was offered for zorblax before anyone picked it: [$TEXT]"
@@ -511,6 +562,7 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
+require_nonempty_text "$TEXT" "cake-after-search"
 echo "cake side slot after search pick: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI"; then
   fail "search text 'cake' was learned as the word instead of festivus: [$TEXT]"
@@ -584,6 +636,7 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
+require_nonempty_text "$TEXT" "password-learned"
 echo "password word side slot in a normal box: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "😀"; then
   screenshot "04-password-learned"
@@ -592,19 +645,8 @@ fi
 screenshot "04-password-not-learned"
 
 # 6b. Searching in the emoji panel from a password box also learns nothing.
-"$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit-password-search.log" 2>&1 || true
-sleep 2
-scroll_find "password next" || fail "password field not found for search"
-PASSWORD_COORDS=$(python3 "$UI" wait "password next" 10) || fail "password field coords not found for search"
-"$ADB" shell input tap $PASSWORD_COORDS
-wait_keyboard || fail "keyboard not visible for password field search"
-sleep 1
-password_search_pick "secretzq" "cake" "password-1"
-"$ADB" shell input tap $PASSWORD_COORDS
-wait_keyboard || fail "keyboard not visible for password field search second"
-password_search_pick "secretzq" "cake" "password-2"
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
+pick_search_in_password "secretzq" "cake" "password-1"
+pick_search_in_password "secretzq" "cake" "password-2"
 open_text_box
 clear_text_box
 type_word "secretzq"
@@ -612,6 +654,7 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
+require_nonempty_text "$TEXT" "password-search-learned"
 echo "password search word side slot in a normal box: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "$SEARCH_PICKED_EMOJI"; then
   screenshot "04b-password-search-learned"
@@ -628,6 +671,21 @@ STATE=$(python3 "$UI" checked "Personalized suggestions" 5) || STATE="unknown"
 echo "personalized suggestions before: $STATE"
 tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle not found"
 sleep 1
+# Load the keyboard once with Personalized suggestions off so the clear runs.
+open_text_box
+clear_text_box
+type_word "zorblax"
+sleep 2
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+# Turn Personalized suggestions back on and check the emoji is gone while suggestions work.
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found"
+scroll_find "Personalized suggestions" || fail "Personalized suggestions not found"
+tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle back not found"
+sleep 1
+STATE=$(python3 "$UI" checked "Personalized suggestions" 5) || STATE="unknown"
+echo "personalized suggestions after turning back on: $STATE"
 open_text_box
 clear_text_box
 type_word "zorblax"
@@ -635,16 +693,12 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-echo "zorblax side slot with personalized suggestions off: [$TEXT]"
+require_nonempty_text "$TEXT" "cleared"
+echo "zorblax side slot after clearing: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "😀"; then
   screenshot "05-not-cleared"
-  fail "learned emoji still offered with personalized suggestions off: [$TEXT]"
+  fail "learned emoji still offered after personalized suggestions were cleared: [$TEXT]"
 fi
 screenshot "05-cleared"
-open_settings_home
-tap_text "Text Prediction" 10 || fail "Text Prediction not found"
-scroll_find "Personalized suggestions" || fail "Personalized suggestions not found"
-tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle back not found"
-sleep 1
 
 echo "emoji learning test done"
