@@ -14,6 +14,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 
 - Typing a whole email address now learns and suggests the whole address instead of the part before the dot. The suggestion appears in a side slot after at least three letters, only taps insert it, and a cut-off address such as "examplename@example" is no longer learned or suggested.
 - The import screen no longer says words found in both `vocabulary.txt` and `dynamic.lm` are already in your dictionary. They now have their own count, such as "40 words are in both files.", on the confirm screen and after importing. What gets imported has not changed.
+- Importing SwiftKey words and phrases no longer leaves the screen stuck on the "Adding phrases" progress message after the import has finished. On a very fast import, the finished screen could be replaced by the last progress update.
 
 ## 1.1.1
 

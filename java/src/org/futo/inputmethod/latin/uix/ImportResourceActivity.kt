@@ -1586,15 +1586,18 @@ class ImportResourceActivity : ComponentActivity() {
                         phrasePlan = state.phrasePlan
                     ) { phase, done, phaseTotal ->
                         runOnUiThread {
-                            itemBeingImported.value = ItemBeingImported.WordList(
-                                SwiftKeyImportState.Importing(
-                                    state.targetLocale,
-                                    state.targetLocaleName,
-                                    phase,
-                                    done,
-                                    phaseTotal
-                                )
+                            val current = (itemBeingImported.value as? ItemBeingImported.WordList)?.state
+                            val progress = SwiftKeyImportState.Importing(
+                                state.targetLocale,
+                                state.targetLocaleName,
+                                phase,
+                                done,
+                                phaseTotal
                             )
+                            val next = current?.let { swiftKeyImportProgressState(it, progress) }
+                            if (next != null && next !== current) {
+                                itemBeingImported.value = ItemBeingImported.WordList(next)
+                            }
                         }
                     }
                 } catch (_: Exception) {
