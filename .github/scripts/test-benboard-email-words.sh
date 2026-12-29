@@ -1019,7 +1019,6 @@ open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found for blacklist"
 scroll_tap "Word Blacklist" || fail "Word Blacklist not found"
 sleep 1
-tap_text "View and edit blacklisted words" 10 || fail "Blacklist editor not found"
 sleep 1
 tap_text "Add to blacklist" 10 || fail "Blacklist add field not found"
 "$ADB" shell input text "anna.quill@example.com"
