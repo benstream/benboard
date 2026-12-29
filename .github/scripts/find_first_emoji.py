@@ -59,9 +59,9 @@ def main():
         print("usage: find_first_emoji.py <screenshot.png> [top_y] [bottom_y]", file=sys.stderr)
         sys.exit(1)
     width, height, channels, rows = load_rows(sys.argv[1])
-    top = int(sys.argv[2]) if len(sys.argv) > 2 else 1900
+    top = int(sys.argv[2]) if len(sys.argv) > 2 else 1500
     bottom = int(sys.argv[3]) if len(sys.argv) > 3 else min(height, 3100)
-    x0, x1 = 15, min(width, 220)
+    x0, x1 = 15, min(width, 1400)
 
     counts = []
     for y in range(max(0, top), min(height, bottom)):
@@ -82,7 +82,7 @@ def main():
     band_end = None
     gap = 0
     for y, count in counts:
-        if count >= 6:
+        if count >= 20:
             if band_start is None:
                 band_start = y
             band_end = y
@@ -105,22 +105,7 @@ def main():
         print("no emoji found", file=sys.stderr)
         sys.exit(1)
 
-    min_x, max_x = width, -1
-    for y in range(band_start, band_end + 1):
-        row = rows[y]
-        for x in range(x0, x1):
-            r = row[x * channels]
-            g = row[x * channels + 1]
-            b = row[x * channels + 2] if channels >= 3 else r
-            mx = max(r, g, b)
-            mn = min(r, g, b)
-            if mx > 140 and mx - mn > 50:
-                min_x = min(min_x, x)
-                max_x = max(max_x, x)
-    if max_x < 0:
-        print("no emoji x found", file=sys.stderr)
-        sys.exit(1)
-    print((min_x + max_x) // 2, (band_start + band_end) // 2)
+    print(80, (band_start + band_end) // 2)
 
 
 if __name__ == "__main__":
