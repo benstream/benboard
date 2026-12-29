@@ -199,11 +199,11 @@ scroll_tap() {
 toggle_incognito() {
   "$ADB" shell input tap 50 2226
   sleep 1
-  "$ADB" shell input swipe 1200 2226 300 2226 300
+  "$ADB" shell input swipe 1200 2101 300 2101 300
   sleep 1
-  "$ADB" shell input tap 1342 2226
+  "$ADB" shell input tap 1342 2101
   sleep 1
-  "$ADB" shell input tap 50 2356
+  "$ADB" shell input tap 50 2226
   sleep 1
 }
 
