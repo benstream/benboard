@@ -246,7 +246,9 @@ public class LanguageModelFacilitator(
             14, values.ngramContext.isBeginningOfSentenceContext, false)
 
 
-        val reweightedSuggestions = lmSuggestions.mapIndexedNotNull { i, it ->
+        val suppressAtNameSuggestions = values.composedData.mTypedWord.startsWith("@") && keyboardSwitcher.keyboard?.mId?.mMode != KeyboardId.MODE_EMAIL
+        val effectiveLmSuggestions = if (suppressAtNameSuggestions) ArrayList<SuggestedWordInfo>() else lmSuggestions
+        val reweightedSuggestions = effectiveLmSuggestions.mapIndexedNotNull { i, it ->
             if(transformerWeight == Float.NEGATIVE_INFINITY) { null } else {
                 SuggestedWordInfo(
                     it.mWord,
@@ -269,7 +271,7 @@ public class LanguageModelFacilitator(
             suggestionBlacklist.isSuggestedWordOk(it)
         }
         val emailSuggestionsFromDict = allDictWords.filter {
-            it.mWord.indexOf('@') >= 0 && (isWholeEmailAddress(it.mWord) || isWholeAtName(it.mWord))
+            it.mWord.indexOf('@') > 0 && isWholeEmailAddress(it.mWord)
         }
         val suggestedWordsDictList = allDictWords.filterNot {
             emailSuggestionsFromDict.contains(it)
@@ -375,10 +377,6 @@ public class LanguageModelFacilitator(
                     )
                 })
             }
-        }
-
-        if (values.composedData.mTypedWord.startsWith("@") && keyboardSwitcher.keyboard?.mId?.mMode != KeyboardId.MODE_EMAIL) {
-            suggestionResults.clear()
         }
 
         val settingsValues = settings.current ?: return null
