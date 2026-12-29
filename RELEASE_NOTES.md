@@ -9,7 +9,7 @@ This is an update to benboard, an Android keyboard with a dark, SwiftKey-style l
 
 ## What's new
 
-- **Whole email addresses.** When you type an email address in an ordinary text box, benboard keeps it whole and learns it as one word. After three letters it is offered in a side slot of the suggestion bar, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
+- **Whole email addresses.** When you type an email address such as `name@example.com`, benboard keeps it whole and learns it as one word. In ordinary text boxes it is offered in a side slot of the suggestion bar after three letters, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
 - **Addresses from your SwiftKey files.** Whole email addresses in `vocabulary.txt` and `dynamic.lm` are imported with your other words and offered the same way. An address has to be a whole entry in the file.
 
 ## What's fixed
