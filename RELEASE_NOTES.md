@@ -1,18 +1,25 @@
-This is an update to benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation. It imports more of the phrases SwiftKey learned from you, and the import screen's numbers now add up.
+This is an update to benboard, an Android keyboard with a dark, SwiftKey-style look and live dictation. It handles whole email addresses, counts your imported words more clearly, and finishes imports cleanly.
 
 **benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/).** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-**If you have benboard 1.0, 1.0.1 or 1.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1) and [1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1).
+**If you have benboard 1.0, 1.0.1, 1.1 or 1.1.1,** download `benboard.apk` below and install it over the version you have. There's nothing to uninstall, and your settings stay. If you're on 1.0, you also get everything new in [1.0.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.0.1) and [1.1](https://github.com/benstream/benboard/releases/tag/benboard-v1.1).
 
 > [!IMPORTANT]
-> **If you imported `dynamic.lm` in 1.1, remove that import first, then import again.** The import limits count what an earlier import already added, so if that import was trimmed to fit, the new phrases may not fit on top of it. Removing takes out the imported words too, so make sure you still have both SwiftKey files. Open **Settings > Text Prediction > Personal dictionary**, choose **Remove imported SwiftKey words and phrases**, then choose **Import SwiftKey words** and pick both files. Words and phrases you typed yourself stay.
+> **If you imported your SwiftKey files before 1.2, import them again to add your email addresses.** Earlier versions skipped addresses in `vocabulary.txt` and `dynamic.lm`. Open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick the same files. There's nothing to remove first, and nothing you already imported is added twice. If your earlier import was trimmed to fit, the phrases it left out won't fit this time either; to give them the best chance, choose **Remove imported SwiftKey words and phrases** first, then import again. Words and phrases you typed yourself are kept.
 
 ## What's new
 
-- **More SwiftKey phrases.** Phrases made only of SwiftKey's built-in common words, such as "of the" and "in the", are now imported. Version 1.1 left them out, so some of the combinations you use most can now appear in next-word predictions.
-- **Import numbers that add up.** The import screen now starts with everything in your files and shows what was left out or skipped, why it was skipped, and what will be added.
+- **Whole email addresses.** When you type an email address, benboard keeps it whole and learns it as one word. After three letters it is offered in a side slot of the suggestion bar, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
+- **Addresses from your SwiftKey files.** Whole email addresses in `vocabulary.txt` and `dynamic.lm` are imported with your other words and offered the same way. An address has to be a whole entry in the file.
 
-The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
+## What's fixed
+
+- **Import counts that add up.** Words found in both SwiftKey files now have their own count instead of being called already in your dictionary.
+- **A finished import stays finished.** A very fast import could leave the screen on "Adding phrases…" after the import had finished. If that happened to you in 1.1 or 1.1.1, your phrases were most likely already saved.
+
+### About email addresses
+
+Addresses are kept on your phone, with nothing learned in password boxes. An address typed straight after a full stop and a space is not learned. Web addresses such as `example.com` and @names are not learned as a whole yet.
 
 ### Importing your files
 
@@ -21,6 +28,8 @@ The first time: if you back up SwiftKey to OneDrive, both files are usually unde
 Large files are trimmed to fit benboard's dictionary, and the screen says how many phrases were left out. A file over 32 MB is refused with a message.
 
 A large import can push out some of the oldest words benboard has learned from you, so export a backup first in **Settings > Miscellaneous > Export configuration**. If you import that backup later, it replaces everything in benboard, including anything added since.
+
+The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 
 ## New to benboard?
 
@@ -36,7 +45,7 @@ There are no automatic updates. When a new version comes out, download it from t
 
 ## Moving from a test build
 
-Test builds are signed with a different key from releases, so you have to uninstall yours first. That deletes its settings, clipboard history, and learned words, so back them up before you start. If you have benboard 1.0, 1.0.1 or 1.1, skip this section.
+Test builds are signed with a different key from releases, so you have to uninstall yours first. That deletes its settings, clipboard history, and learned words, so back them up before you start. If you have benboard 1.0, 1.0.1, 1.1 or 1.1.1, skip this section.
 
 1. In the test build, open **Settings > Miscellaneous > Export configuration** and save the backup file.
 2. Uninstall the test build.
