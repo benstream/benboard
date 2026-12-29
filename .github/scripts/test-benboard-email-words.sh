@@ -1031,8 +1031,6 @@ sleep 2
 if python3 "$UI" has "Remove imported SwiftKey words and phrases" 3; then
   fail "remove imported menu still shown after undo"
 fi
-"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-sleep 2
 open_text_box
 assert_no_completion_slot_any "hi imp" "imp.common@example.com" "imported-email-common-removed"
 clear_text_box
