@@ -1034,9 +1034,11 @@ check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
 check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
-check_different 30-light-shift-off.png 31-light-shift-on.png
-check_different 31-light-shift-on.png 32-light-caps-lock.png
-check_different 33-light-symbols-page-1.png 34-light-symbols-page-2.png
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  check_different 30-light-shift-off.png 31-light-shift-on.png
+  check_different 31-light-shift-on.png 32-light-caps-lock.png
+  check_different 33-light-symbols-page-1.png 34-light-symbols-page-2.png
+fi
 fi
 
 ls -lh "$OUT"
