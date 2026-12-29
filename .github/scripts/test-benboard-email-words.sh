@@ -679,47 +679,123 @@ clear_text_box
 sleep 1
 
 # 5. Email address field on the dev text edit screen.
-"$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
-sleep 2
-EMAIL_COORDS=$(python3 "$UI" wait "email address done" 20) || fail "email address field not found"
-echo "email field coords: $EMAIL_COORDS"
-"$ADB" shell input tap $EMAIL_COORDS
-wait_keyboard || fail "keyboard not visible for email field"
-sleep 1
+open_dev_text_edit() {
+  "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
+  sleep 2
+}
+
+focus_email_box() {
+  local expected="$1" label="$2" coords cx cy bounds focused
+  if [ -n "$expected" ]; then
+    coords=$(python3 "$UI" wait_exact "$expected" 10) || fail "$label: email box with [$expected] not found"
+  else
+    coords=$(python3 "$UI" wait "email address done" 10) || fail "$label: email box hint not found"
+  fi
+  cx=${coords%% *}; cy=${coords##* }
+  "$ADB" shell input tap "$cx" "$cy"
+  wait_keyboard || fail "$label: keyboard not visible for email field"
+  sleep 0.5
+  local xml=""
+  for i in 1 2 3; do
+    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
+    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
+    [ -n "$xml" ] && break
+    sleep 0.5
+  done
+  printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except Exception:
+    sys.exit(2)
+nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText" and n.attrib.get("focused") == "true"]
+if not nodes:
+    sys.exit(3)
+print(nodes[0].attrib.get("bounds", ""))
+print(nodes[0].attrib.get("text", ""))
+' > "$OUT/focused-edit.txt" || fail "$label: no focused text box"
+  bounds=$(sed -n 1p "$OUT/focused-edit.txt")
+  focused=$(sed -n 2p "$OUT/focused-edit.txt")
+  python3 - "$bounds" "$cx" "$cy" <<'PY' || fail "$label: focused box is not the email box"
+import re, sys
+m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.argv[1])
+if not m:
+    sys.exit(1)
+x1, y1, x2, y2 = map(int, m.groups())
+x = int(sys.argv[2]); y = int(sys.argv[3])
+sys.exit(0 if x1 <= x <= x2 and y1 <= y <= y2 else 1)
+PY
+  if [ -n "$expected" ]; then
+    [ "$focused" = "$expected" ] || fail "$label: focused box shows [$focused], expected email [$expected]"
+  fi
+}
+
+ANNA_EMAIL="anna.quill@example.com"
+open_dev_text_edit
+focus_email_box "" "email-start"
 clear_text_box
-type_email_parts "examplename" "example" "com"
+type_word "anna"
+tap_period
+type_word "quill"
+tap_at
+type_word "example"
+tap_period
+type_word "com"
 sleep 1
 EMAIL_TYPED=$(read_focused_text_box)
 echo "email typed address: [$EMAIL_TYPED]"
-printf '%s' "$EMAIL_TYPED" | grep -Fq "examplename@example.com" || fail "email address not typed: [$EMAIL_TYPED]"
+[ "$EMAIL_TYPED" = "$ANNA_EMAIL" ] || fail "email address not typed exactly: [$EMAIL_TYPED]"
 screenshot "03-email-typed-address"
 # Press the Done key so the email is remembered when input finishes.
 "$ADB" shell input tap 1332 3028
 sleep 2
-"$ADB" shell input tap $EMAIL_COORDS
-wait_keyboard || fail "keyboard not visible for email field"
-sleep 0.5
-clear_text_box
-type_word "examplen"
-sleep 2
-screenshot "04-email-suggest-after-address"
+focus_email_box "$ANNA_EMAIL" "email-after-done"
 EMAIL_SLOT_FOUND=0
 for slot in 1 2 3; do
-  "$ADB" shell input tap $EMAIL_COORDS
-  wait_keyboard || fail "keyboard not visible for email field"
-  sleep 0.5
   clear_text_box
-  sleep 0.3
-  type_word "examplen"
-  sleep 1.5
-  "$ADB" shell input tap "$( [ "$slot" = 1 ] && echo 300 || ([ "$slot" = 2 ] && echo 720 || echo 1140))" 2160
+  focus_email_box "" "email-before-slot$slot"
+  type_word "anna"
+  sleep 2
+  screenshot "04-email-suggest-anna-slot$slot"
+  tap_suggestion_slot "$slot"
   sleep 0.8
   TEXT=$(read_focused_text_box)
-  echo "email slot $slot after examplen: [$TEXT]"
-  printf '%s' "$TEXT" | grep -Fq "examplename@example.com" && EMAIL_SLOT_FOUND=1
+  echo "email slot $slot after anna: [$TEXT]"
+  if printf '%s' "$TEXT" | grep -Fq "$ANNA_EMAIL"; then
+    [ "$TEXT" = "$ANNA_EMAIL" ] || fail "email tap inserted [$TEXT], expected exactly [$ANNA_EMAIL]"
+    EMAIL_SLOT_FOUND=1
+    screenshot "04a-email-tapped-whole-address"
+    break
+  fi
 done
 [ "$EMAIL_SLOT_FOUND" = "1" ] || fail "whole email not offered in the email field"
 clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 5b. The address learned in the email box is offered in an ordinary text box too.
+open_text_box
+check_side_email "hi anna" "$ANNA_EMAIL" "email-box-address-in-normal"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 5c. In the email box, pressing space keeps the typed letters.
+open_dev_text_edit
+focus_email_box "" "email-space-start"
+clear_text_box
+type_word "anna"
+sleep 2
+screenshot "04b-email-before-space"
+press_space
+sleep 0.5
+EMAIL_SPACE_TEXT=$(read_focused_text_box)
+echo "email after space with anna: [$EMAIL_SPACE_TEXT]"
+printf '%s' "$EMAIL_SPACE_TEXT" | grep -Fq "anna" || fail "typed letters lost after space in email box: [$EMAIL_SPACE_TEXT]"
+if printf '%s' "$EMAIL_SPACE_TEXT" | grep -Fq "$ANNA_EMAIL"; then
+  fail "pressing space inserted the email address in the email box: [$EMAIL_SPACE_TEXT]"
+fi
+screenshot "04c-email-after-space-keeps-typed"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
