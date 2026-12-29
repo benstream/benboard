@@ -473,15 +473,14 @@ if printf '%s' "$TEXT" | grep -Fq "😀"; then
 fi
 screenshot "04-password-not-learned"
 
-# 7. Turning Personalized suggestions off clears the learned emoji.
+# 7. Turning Personalized suggestions off clears the learned emoji, like learned words.
+# The clear runs when the keyboard next loads with personalized suggestions off.
 open_settings_home
 tap_text "Text Prediction" 10 || fail "Text Prediction not found"
 scroll_find "Personalized suggestions" || fail "Personalized suggestions not found"
 STATE=$(python3 "$UI" checked "Personalized suggestions" 5) || STATE="unknown"
 echo "personalized suggestions before: $STATE"
 tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle not found"
-sleep 1
-tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle second tap not found"
 sleep 1
 open_text_box
 clear_text_box
@@ -490,11 +489,16 @@ sleep 2
 tap_suggestion_slot 1
 sleep 0.8
 TEXT=$(read_text_box)
-echo "zorblax side slot after clearing: [$TEXT]"
+echo "zorblax side slot with personalized suggestions off: [$TEXT]"
 if printf '%s' "$TEXT" | grep -Fq "😀"; then
   screenshot "05-not-cleared"
-  fail "learned emoji still offered after personalized suggestions were cleared: [$TEXT]"
+  fail "learned emoji still offered with personalized suggestions off: [$TEXT]"
 fi
 screenshot "05-cleared"
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found"
+scroll_find "Personalized suggestions" || fail "Personalized suggestions not found"
+tap_text "Personalized suggestions" 5 || fail "Personalized suggestions toggle back not found"
+sleep 1
 
 echo "emoji learning test done"
