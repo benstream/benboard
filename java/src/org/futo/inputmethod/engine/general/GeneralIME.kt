@@ -28,7 +28,7 @@ import org.futo.inputmethod.event.InputTransaction
 import org.futo.inputmethod.keyboard.KeyboardId
 import org.futo.inputmethod.keyboard.KeyboardSwitcher
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind
-import org.futo.inputmethod.latin.AtNameKt
+import org.futo.inputmethod.latin.isAtNameTyping
 import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.Dictionary
 import org.futo.inputmethod.latin.DictionaryFacilitator
@@ -496,7 +496,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL) return
         val typedWord = inputLogic.mWordComposer.getTypedWord()
         val textBeforeCursor = inputLogic.mConnection.getTextBeforeCursor(typedWord.length + 2, 0)
-        val isAtName = AtNameKt.isAtNameTyping(typedWord, textBeforeCursor)
+        val isAtName = isAtNameTyping(typedWord, textBeforeCursor)
         if (!isAtName && (typedWord.length < 3 || typedWord.indexOf('@') >= 0)) return
         val snapshot = inputLogic.mWordComposer.getComposedDataSnapshot()
         val lookupData = if (isAtName) {
