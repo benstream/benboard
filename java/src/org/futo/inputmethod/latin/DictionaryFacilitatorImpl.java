@@ -880,6 +880,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                     }
                 }
             }
+            Log.d("EmailProbe", "emailDict typing: len=" + composedData.mTypedWord.length() + " dictCount=" + (dictionarySuggestions == null ? -1 : dictionarySuggestions.size()) + " matched=" + emailDictionarySuggestions.size());
             if(isEmailKeyboard) {
                 if(!emailDictionarySuggestions.isEmpty()) {
                     suggestionResults.addAll(emailDictionarySuggestions);
@@ -934,12 +935,15 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 }
             }
         }
+        Log.d("EmailProbe", "before add: typedLen=" + composedData.mTypedWord.length() + " emailCount=" + emailDictionarySuggestions.size() + " resultsSize=" + suggestionResults.size() + " lowest=" + (suggestionResults.isEmpty() ? 0 : suggestionResults.last().mScore));
         if(!emailDictionarySuggestions.isEmpty()) {
             suggestionResults.addAll(emailDictionarySuggestions);
             if (null != suggestionResults.mRawSuggestions) {
                 suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
             }
         }
+        Log.d("EmailProbe", "after loop: resultsSize=" + suggestionResults.size() + " hasAt=" + suggestionResults.stream().anyMatch(i -> i.mWord.indexOf('@') > 0));
+
         return suggestionResults;
     }
 
