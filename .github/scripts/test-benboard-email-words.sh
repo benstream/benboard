@@ -560,6 +560,7 @@ assert_no_completion_slot_ci() {
 check_side_at_name() {
   local prefix="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
+    open_text_box
     clear_text_box
     tap_at
     type_word "$prefix"
@@ -582,6 +583,7 @@ check_side_at_name() {
 assert_no_side_at_name() {
   local prefix="$1" target="$2" label="$3" slot text
   for slot in 1 2 3; do
+    open_text_box
     clear_text_box
     tap_at
     type_word "$prefix"
