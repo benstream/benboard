@@ -925,6 +925,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             final ComposedData composedData, final Keyboard keyboard,
             final SettingsValuesForSuggestion settingsValuesForSuggestion) {
         final String typedWord = composedData.mTypedWord;
+        Log.d("SideEmail", "impl typedLen=" + (typedWord == null ? -1 : typedWord.length()) + " spaces=" + (typedWord == null ? -1 : typedWord.chars().filter(Character::isWhitespace).count()) + " emailDict=" + (mEmailDictionary != null));
         if (typedWord == null || typedWord.length() < 3 || typedWord.indexOf('@') >= 0) {
             return null;
         }
@@ -937,6 +938,13 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                     keyboard.getProximityInfo().getNativeProximityInfo(),
                     settingsValuesForSuggestion, 1, 1.5f, weight);
             if (dictionarySuggestions != null) {
+            Log.d("SideEmail", "impl raw count=" + dictionarySuggestions.size());
+            for (SuggestedWordInfo suggestion : dictionarySuggestions) {
+                int matched = 0;
+                String w = suggestion.mWord;
+                while (matched < typedWord.length() && matched < w.length() && Character.toLowerCase(w.charAt(matched)) == Character.toLowerCase(typedWord.charAt(matched))) matched++;
+                Log.d("SideEmail", "impl raw len=" + w.length() + " at=" + (w.indexOf('@') > 0) + " matched=" + matched + " score=" + suggestion.mScore);
+            }
                 for (SuggestedWordInfo suggestion : dictionarySuggestions) {
                     final String word = suggestion.mWord;
                     if (word == null || word.length() <= typedWord.length()
@@ -962,6 +970,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         dictionary, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE));
             }
         }
+        Log.d("SideEmail", "impl matches=" + matches.size());
         return matches.isEmpty() ? null : matches;
     }
 

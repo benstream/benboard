@@ -491,18 +491,22 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     private fun addSideEmailCompletion(words: SuggestedWords, inputStyle: Int) {
         if (inputStyle != SuggestedWords.INPUT_STYLE_TYPING) return
         val keyboard = helper.keyboardSwitcher.keyboard ?: return
+        Log.d("SideEmail", "call style=$inputStyle mode=${keyboard.mId.mMode}")
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL) return
         val typedWord = inputLogic.mWordComposer.getTypedWord()
         if (typedWord.length < 3 || typedWord.indexOf('@') >= 0) return
+        Log.d("SideEmail", "query typedLen=${typedWord.length} spaces=${typedWord.count { it.isWhitespace() }}")
         val completions = dictionaryFacilitator.getEmailCompletionSuggestions(
             inputLogic.mWordComposer.getComposedDataSnapshot(), keyboard,
             SettingsValuesForSuggestion(settings.current.mBlockPotentiallyOffensive, settings.current.mTransformerPredictionEnabled)
         ) ?: return
+        Log.d("SideEmail", "completions=${completions.size}")
         val best = completions.maxByOrNull { it.mScore } ?: return
         val list = words.mSuggestedWordInfoList
         if (list.size < 2) return
         if (list.any { it.mWord.equals(best.mWord, ignoreCase = true) }) return
         list.add(minOf(2, list.size), best)
+        Log.d("SideEmail", "inserted listSize=${list.size}")
     }
 
     var updateSuggestionJob: Job? = null
