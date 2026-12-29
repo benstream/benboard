@@ -90,6 +90,18 @@ def wait_for(text, timeout, exact=False):
         time.sleep(1)
 
 
+def wait_for_right(text, timeout, exact=False):
+    deadline = time.time() + timeout
+    while True:
+        xml = dump()
+        matches = [n for n in parse(xml) if node_matches(n, text, exact)]
+        if matches:
+            return max(matches, key=lambda n: (bounds(n) or (0, 0, 0, 0))[2]), xml
+        if time.time() >= deadline:
+            return None, xml
+        time.sleep(1)
+
+
 def wait_for_low(text, timeout, exact=False):
     deadline = time.time() + timeout
     while True:
@@ -184,7 +196,7 @@ def file_state(xml, name):
 
 def main():
     if len(sys.argv) < 3:
-        print("usage: ui_helper.py <wait|wait_text|wait_exact|has|has_text|has_exact|checked|file_state|class|class_left> <text> [timeout]", file=sys.stderr)
+        print("usage: ui_helper.py <wait|wait_right|wait_text|wait_exact|has|has_text|has_exact|checked|file_state|class|class_left> <text> [timeout]", file=sys.stderr)
         return 2
     cmd = sys.argv[1]
     text = sys.argv[2]
@@ -197,6 +209,8 @@ def main():
     elif cmd == "wait_exact":
         node, xml = wait_for(text, timeout, exact=True)
     elif cmd == "wait_low":
+    elif cmd == "wait_right":
+        node, xml = wait_for_right(text, timeout)
         node, xml = wait_for_low(text, timeout, exact=True)
     elif cmd == "class":
         node, xml = wait_for_class(text, timeout)

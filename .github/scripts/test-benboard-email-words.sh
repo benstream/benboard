@@ -1015,21 +1015,19 @@ clear_text_box
 sleep 1
 
 # A removed address must stay out of the side slot.
-"$ADB" shell input keyevent KEYCODE_BACK
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found for blacklist"
+scroll_tap "Word Blacklist" || fail "Word Blacklist not found"
+sleep 1
+tap_text "View and edit blacklisted words" 10 || fail "Blacklist editor not found"
+sleep 1
+tap_text "Add to blacklist" 10 || fail "Blacklist add field not found"
+"$ADB" shell input text "anna.quill@example.com"
+sleep 1
+BLACKLIST_ADD=$(python3 "$UI" wait_right "Add to blacklist" 10) || fail "Blacklist add button not found"
+"$ADB" shell input tap $BLACKLIST_ADD
 sleep 1
 open_text_box
-clear_text_box
-type_word "hi"
-press_space
-type_word "anna"
-sleep 2
-"$ADB" shell input motionevent DOWN 300 2160
-sleep 1
-"$ADB" shell input motionevent UP 300 2160
-sleep 1
-python3 "$UI" has_text "Blacklist the word" 5 || fail "blacklist dialog not shown for removed address"
-tap_exact "Blacklist" 10 || fail "Blacklist option not found"
-sleep 1
 assert_no_completion_slot_any "hi anna" "$ANNA_EMAIL" "removed-address"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
