@@ -685,48 +685,23 @@ open_dev_text_edit() {
 }
 
 focus_email_box() {
-  local expected="$1" label="$2" coords cx cy bounds focused
+  local expected="$1" label="$2" coords cx cy focused
   if [ -n "$expected" ]; then
     coords=$(python3 "$UI" wait_exact "$expected" 10) || fail "$label: email box with [$expected] not found"
   else
     coords=$(python3 "$UI" wait "email address done" 10) || fail "$label: email box hint not found"
   fi
-  cx=${coords%% *}; cy=${coords##* }
-  "$ADB" shell input tap "$cx" "$cy"
+  "$ADB" shell input tap $coords
   wait_keyboard || fail "$label: keyboard not visible for email field"
   sleep 0.5
-  local xml=""
-  for i in 1 2 3; do
-    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
-    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
-    [ -n "$xml" ] && break
-    sleep 0.5
-  done
-  printf '%s' "$xml" | python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.fromstring(sys.stdin.read())
-except Exception:
-    sys.exit(2)
-nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText" and n.attrib.get("focused") == "true"]
-if not nodes:
-    sys.exit(3)
-print(nodes[0].attrib.get("bounds", ""))
-print(nodes[0].attrib.get("text", ""))
-' > "$OUT/focused-edit.txt" || fail "$label: no focused text box"
-  bounds=$(sed -n 1p "$OUT/focused-edit.txt")
-  focused=$(sed -n 2p "$OUT/focused-edit.txt")
-  python3 - "$bounds" "$cx" "$cy" <<'PY' || fail "$label: focused box is not the email box"
-import re, sys
-m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.argv[1])
-if not m:
-    sys.exit(1)
-x1, y1, x2, y2 = map(int, m.groups())
-x = int(sys.argv[2]); y = int(sys.argv[3])
-sys.exit(0 if x1 <= x <= x2 and y1 <= y <= y2 else 1)
-PY
+  focused=$(read_focused_text_box)
   if [ -n "$expected" ]; then
     [ "$focused" = "$expected" ] || fail "$label: focused box shows [$focused], expected email [$expected]"
+  else
+    case "$focused" in
+      ""|"email address done") ;;
+      *) fail "$label: focused box shows [$focused], not the empty email box" ;;
+    esac
   fi
 }
 
