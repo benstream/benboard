@@ -21,7 +21,7 @@ fun isWholeAtName(text: String): Boolean {
 
 fun isAtNameStartBoundary(codePoint: Int): Boolean {
     if (codePoint == -1) return true
-    return Character.isWhitespace(codePoint) || "([<{\"'".indexOf(codePoint) >= 0
+    return Character.isWhitespace(codePoint) || "([<{\"'".contains(codePoint.toChar())
 }
 
 fun hasAtNameLearningBoundary(textBeforeCursor: CharSequence, word: String): Boolean {
