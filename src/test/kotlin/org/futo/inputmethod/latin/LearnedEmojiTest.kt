@@ -49,12 +49,14 @@ class LearnedEmojiTest {
     fun keepsOnlyTheTwoBestEmojiPerWord() {
         var stored = ""
         stored = LearnedEmoji.record(stored, "pizza", "🔥")
+        stored = LearnedEmoji.record(stored, "pizza", "🔥")
         stored = LearnedEmoji.record(stored, "pizza", "🍕")
         stored = LearnedEmoji.record(stored, "pizza", "😀")
-        stored = LearnedEmoji.record(stored, "pizza", "😀")
         val counts = LearnedEmoji.parse(stored)["pizza"]!!
-        assertEquals(setOf("😀", "🔥"), counts.keys)
-        assertEquals("😀", LearnedEmoji.suggest(stored, "pizza"))
+        assertEquals(2, counts.size)
+        assertEquals(2, counts["🔥"])
+        assertEquals(1, counts["😀"])
+        assertEquals("🔥", LearnedEmoji.suggest(stored, "pizza"))
     }
 
     @Test

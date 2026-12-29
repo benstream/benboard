@@ -313,7 +313,7 @@ emu_key() {
 
 # The first cell of the emoji grid is 😀 both before and after it becomes recent.
 FIRST_EMOJI_FACE_X=80
-FIRST_EMOJI_FACE_Y=2343
+FIRST_EMOJI_FACE_Y=2505
 
 pick_emoji_after_word() {
   local word="$1" emoji="$2"
