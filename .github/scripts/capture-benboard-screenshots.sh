@@ -926,6 +926,29 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
       sleep 5
       mark_step "36-light-suggestions"
       "$ADB" exec-out screencap -p > "$OUT/36-light-suggestions.png"
+      if tap_text "Open Action Bar" 5; then
+        sleep 1
+        tap_text "Incognito Mode" 10 || true
+        sleep 1
+        if python3 "$UI" has_text "Close Action Bar" 2; then
+          tap_text "Close Action Bar" 3 || true
+          sleep 1
+        fi
+      fi
+      clear_text_box
+      type_hello
+      sleep 5
+      mark_step "38-light-incognito-suggestions"
+      "$ADB" exec-out screencap -p > "$OUT/38-light-incognito-suggestions.png"
+      if tap_text "Open Action Bar" 5; then
+        sleep 1
+        tap_text "Incognito Mode" 10 || true
+        sleep 1
+        if python3 "$UI" has_text "Close Action Bar" 2; then
+          tap_text "Close Action Bar" 3 || true
+          sleep 1
+        fi
+      fi
       clear_text_box
       sleep 0.5
       "$ADB" shell input swipe 360 3028 360 3028 900
@@ -936,16 +959,44 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
       sleep 10
       "$ADB" shell input keyevent KEYCODE_BACK
       sleep 0.5
-      "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-dark-again.log" 2>&1 || true
+      "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-gradient.log" 2>&1 || true
       sleep 2
       if scroll_tap "Theme" 10; then
         sleep 1
-        if scroll_tap "SwiftKey Dark" 10; then
+        if scroll_tap "Gradient 1" 10; then
           sleep 1
           "$ADB" shell input keyevent KEYCODE_BACK
           sleep 1
-          scroll_top
-          "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+          "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-gradient-kb.log" 2>&1 || true
+          for i in $(seq 1 30); do
+            IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+            if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+              break
+            fi
+            sleep 1
+          done
+          sleep 1
+          "$ADB" shell input swipe "$PERIOD_X" "$BOTTOM_Y" "$PERIOD_X" "$BOTTOM_Y" 1500 &
+          GRADIENT_POPUP_PID=$!
+          sleep 0.8
+          mark_step "39-gradient-period-held"
+          "$ADB" exec-out screencap -p > "$OUT/39-gradient-period-held.png"
+          wait "$GRADIENT_POPUP_PID" || true
+          sleep 0.5
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 0.5
+          "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-dark-again.log" 2>&1 || true
+          sleep 2
+          if scroll_tap "Theme" 10; then
+            sleep 1
+            if scroll_tap "SwiftKey Dark" 10; then
+              sleep 1
+              "$ADB" shell input keyevent KEYCODE_BACK
+              sleep 1
+              scroll_top
+              "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+            fi
+          fi
         fi
       fi
     fi
