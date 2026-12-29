@@ -1023,7 +1023,9 @@ type_word "hi"
 press_space
 type_word "anna"
 sleep 2
-"$ADB" shell input swipe 300 2160 300 2160 2000
+"$ADB" shell input motionevent DOWN 300 2160
+sleep 1
+"$ADB" shell input motionevent UP 300 2160
 sleep 1
 python3 "$UI" has_text "Blacklist the word" 5 || fail "blacklist dialog not shown for removed address"
 tap_exact "Blacklist" 10 || fail "Blacklist option not found"
