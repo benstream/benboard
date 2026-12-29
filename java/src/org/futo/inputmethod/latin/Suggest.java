@@ -181,7 +181,7 @@ public final class Suggest {
                 if (!EmailAddressKt.isWholeEmailAddress(info.mWord) && !AtNameKt.isWholeAtName(info.mWord)) continue;
                 suggestionResults.remove(info);
                 final boolean atNameTyped = typedWordString.startsWith("@");
-                if (typedWordString.length() >= 3 && (atNameTyped || typedWordString.indexOf('@') < 0)
+                if (typedWordString.length() >= (atNameTyped ? 4 : 3) && (atNameTyped || typedWordString.indexOf('@') < 0)
                         && info.mWord.length() > typedWordString.length()
                         && info.mWord.regionMatches(true, 0, typedWordString, 0, typedWordString.length())) {
                     emailCompletions.add(info);

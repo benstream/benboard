@@ -18,3 +18,15 @@ fun isWholeAtName(text: String): Boolean {
     }
     return hasLetterOrDigit
 }
+
+fun isAtNameStartBoundary(codePoint: Int): Boolean {
+    if (codePoint == -1) return true
+    return Character.isWhitespace(codePoint) || "([<{\"'".indexOf(codePoint) >= 0
+}
+
+fun hasAtNameLearningBoundary(textBeforeCursor: CharSequence, word: String): Boolean {
+    if (textBeforeCursor.length < word.length) return false
+    val start = textBeforeCursor.length - word.length
+    val before = if (start > 0) Character.codePointBefore(textBeforeCursor, start) else -1
+    return isAtNameStartBoundary(before)
+}

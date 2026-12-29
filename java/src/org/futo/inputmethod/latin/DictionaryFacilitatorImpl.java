@@ -862,43 +862,24 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         updateDictionaryGroupWeights();
 
-        final boolean isEmailKeyboard = keyboard.mId.mMode == KeyboardId.MODE_EMAIL;
-        final ArrayList<SuggestedWordInfo> emailDictionarySuggestions = new ArrayList<>();
-        if(mEmailDictionary != null) {
-            boolean isTypingDomain = isEmailKeyboard && ngramContext.fullContext.contains("@");
-            NgramContext ngramContextForEmail = isTypingDomain ? NgramContext.EMAIL_DOMAIN : NgramContext.BEGINNING_OF_SENTENCE;
-
+        if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL && mEmailDictionary != null) {
+            final boolean isTypingDomain = ngramContext.fullContext.contains("@");
+            final NgramContext ngramContextForEmail = isTypingDomain ? NgramContext.EMAIL_DOMAIN : NgramContext.BEGINNING_OF_SENTENCE;
             final ArrayList<SuggestedWordInfo> dictionarySuggestions =
                     mEmailDictionary.getSuggestions(composedData, ngramContextForEmail, proximityInfoHandle, settingsValuesForSuggestion, sessionId, 1.5f, weightOfLangModelVsSpatialModel);
-
-            if(dictionarySuggestions != null) {
-                for(int i=0; i<dictionarySuggestions.size(); i++) {
-                    SuggestedWordInfo suggestion = dictionarySuggestions.get(i);
-                    boolean isSuggestionDomain = !suggestion.mWord.contains("@");
-                    if(isSuggestionDomain != isTypingDomain) continue;
-                    if(isEmailKeyboard) {
-                        emailDictionarySuggestions.add(suggestion);
-                    } else {
-                        final String typedWord = composedData.mTypedWord;
-                        if (typedWord == null || typedWord.length() < 3
-                                || (typedWord.indexOf('@') >= 0 && !typedWord.startsWith("@"))
-                                || suggestion.mWord.length() <= typedWord.length()
-                                || !(EmailAddressKt.isWholeEmailAddress(suggestion.mWord) || AtNameKt.isWholeAtName(suggestion.mWord))
-                                || !suggestion.mWord.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
-                        emailDictionarySuggestions.add(suggestion);
-                    }
+            final ArrayList<SuggestedWordInfo> emailDictionarySuggestions = new ArrayList<>();
+            if (dictionarySuggestions != null) {
+                for (SuggestedWordInfo suggestion : dictionarySuggestions) {
+                    final boolean isSuggestionDomain = !suggestion.mWord.contains("@");
+                    if (isSuggestionDomain == isTypingDomain) emailDictionarySuggestions.add(suggestion);
                 }
             }
-            if(isEmailKeyboard) {
-                if(!emailDictionarySuggestions.isEmpty()) {
-                    suggestionResults.addAll(emailDictionarySuggestions);
-                    if (null != suggestionResults.mRawSuggestions) {
-                        suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
-                    }
-                    return suggestionResults;
-                } else {
-                    Log.d(TAG, "was null or empty: " + (dictionarySuggestions == null ? "null" : dictionarySuggestions.size() + " items"));
+            if (!emailDictionarySuggestions.isEmpty()) {
+                suggestionResults.addAll(emailDictionarySuggestions);
+                if (null != suggestionResults.mRawSuggestions) {
+                    suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
                 }
+                return suggestionResults;
             }
         }
 
@@ -943,13 +924,59 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 }
             }
         }
-        if(!emailDictionarySuggestions.isEmpty()) {
-            suggestionResults.addAll(emailDictionarySuggestions);
-            if (null != suggestionResults.mRawSuggestions) {
-                suggestionResults.mRawSuggestions.addAll(emailDictionarySuggestions);
+        return suggestionResults;
+    }
+
+    @Nullable
+    @Override
+    public ArrayList<SuggestedWordInfo> getEmailCompletionSuggestions(
+            final ComposedData composedData, final Keyboard keyboard,
+            final SettingsValuesForSuggestion settingsValuesForSuggestion) {
+        final String typedWord = composedData.mTypedWord;
+        final boolean isAtName = typedWord != null && typedWord.startsWith("@");
+        final int minLength = isAtName ? 4 : 3;
+        if (typedWord == null || typedWord.length() < minLength
+                || (typedWord.indexOf('@') >= 0 && !isAtName)) {
+            return null;
+        }
+        final ArrayList<SuggestedWordInfo> matches = new ArrayList<>();
+        final ArrayList<String> seen = new ArrayList<>();
+        if (mEmailDictionary != null) {
+            final float[] weight = new float[] { Dictionary.NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL };
+            final ArrayList<SuggestedWordInfo> dictionarySuggestions = mEmailDictionary.getSuggestions(
+                    composedData, NgramContext.BEGINNING_OF_SENTENCE,
+                    keyboard.getProximityInfo().getNativeProximityInfo(),
+                    settingsValuesForSuggestion, 1, 1.5f, weight);
+            if (dictionarySuggestions != null) {
+                for (SuggestedWordInfo suggestion : dictionarySuggestions) {
+                    final String word = suggestion.mWord;
+                    if (word == null || word.length() <= typedWord.length()
+                            || !word.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
+                    if (isAtName ? !AtNameKt.isWholeAtName(word)
+                            : !EmailAddressKt.isWholeEmailAddress(word)) continue;
+                    final String key = word.toLowerCase(Locale.ROOT);
+                    if (seen.contains(key)) continue;
+                    seen.add(key);
+                    matches.add(suggestion);
+                }
             }
         }
-        return suggestionResults;
+        for (DictionaryGroup group : mDictionaryGroups) {
+            final Dictionary dictionary = group.getDict(Dictionary.TYPE_USER);
+            if (!(dictionary instanceof UserBinaryDictionary)) continue;
+            for (String word : ((UserBinaryDictionary) dictionary).getWholeEmailAddresses()) {
+                if (word == null || word.length() <= typedWord.length()
+                        || !word.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
+                if (isAtName ? !AtNameKt.isWholeAtName(word)
+                        : !EmailAddressKt.isWholeEmailAddress(word)) continue;
+                final String key = word.toLowerCase(Locale.ROOT);
+                if (seen.contains(key)) continue;
+                seen.add(key);
+                matches.add(new SuggestedWordInfo(word, "", 0, SuggestedWordInfo.KIND_COMPLETION,
+                        dictionary, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE));
+            }
+        }
+        return matches.isEmpty() ? null : matches;
     }
 
     private void addEmojiSuggestionsForSwipe(SuggestionResults results, SuggestedWordInfo topWord) {

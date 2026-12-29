@@ -25,6 +25,7 @@ import org.futo.inputmethod.engine.IMEMessage
 import org.futo.inputmethod.engine.NonExpandableSuggestionBar
 import org.futo.inputmethod.event.Event
 import org.futo.inputmethod.event.InputTransaction
+import org.futo.inputmethod.keyboard.KeyboardId
 import org.futo.inputmethod.keyboard.KeyboardSwitcher
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind
 import org.futo.inputmethod.latin.BuildConfig
@@ -41,6 +42,7 @@ import org.futo.inputmethod.latin.WordComposer
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.inputlogic.InputLogic
+import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -446,6 +448,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         val words = unfilteredWords?.let { suggestionBlacklist.filterBlacklistedSuggestions(it) }
             ?: SuggestedWords.getEmptyInstance()
 
+        addSideEmailCompletion(words, inputStyle)
+
 
         // If any blacklisted learned words are here, we must unlearn them
         val wordsToUnlearn = unfilteredWords.mSuggestedWordInfoList
@@ -482,6 +486,27 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
                 }
             }
         }
+    }
+
+    private fun addSideEmailCompletion(words: SuggestedWords, inputStyle: Int) {
+        if (inputStyle != SuggestedWords.INPUT_STYLE_TYPING) return
+        val keyboard = helper.keyboardSwitcher.keyboard ?: return
+        if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL) return
+        val typedWord = inputLogic.mWordComposer.getTypedWord()
+        val isAtName = typedWord.startsWith("@")
+        val minLength = if (isAtName) 4 else 3
+        if (typedWord.length < minLength || (typedWord.indexOf('@') >= 0 && !isAtName)) return
+        val completions = dictionaryFacilitator.getEmailCompletionSuggestions(
+            inputLogic.mWordComposer.getComposedDataSnapshot(), keyboard,
+            SettingsValuesForSuggestion(settings.current.mBlockPotentiallyOffensive, settings.current.mTransformerPredictionEnabled)
+        ) ?: return
+        val allowed = completions.filter { suggestionBlacklist.isWordOk(it.mWord) }
+        if (allowed.isEmpty()) return
+        val best = allowed.maxByOrNull { it.mScore } ?: return
+        val list = words.mSuggestedWordInfoList
+        if (list.size < 2) return
+        if (list.any { it.mWord.equals(best.mWord, ignoreCase = true) }) return
+        list.add(minOf(2, list.size), best)
     }
 
     var updateSuggestionJob: Job? = null
