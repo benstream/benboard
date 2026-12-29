@@ -514,6 +514,7 @@ completion_slot_text() {
     type_word "$word"
   done
   sleep 2
+  echo "before tap ($context slot $slot): [$(read_text_box)]"
   tap_suggestion_slot "$slot"
   sleep 0.8
   read_text_box
