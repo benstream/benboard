@@ -344,13 +344,10 @@ key_y() {
 }
 
 type_word() {
-  local word="$1"
-  local i ch x y
+  local word="$1" i ch
   for ((i=0; i<${#word}; i++)); do
     ch="${word:$i:1}"
-    x=$(key_x "$ch")
-    y=$(key_y "$ch")
-    "$ADB" shell input tap "$x" "$y"
+    "$ADB" shell input keyevent "KEYCODE_$(printf '%s' "$ch" | tr '[:lower:]' '[:upper:]')"
     sleep 0.12
   done
 }
@@ -987,8 +984,9 @@ python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove
 python3 "$UI" has "64 words" 5 || fail "personal dictionary word count not shown"
 tap_text "English (United States)" 10 || fail "language row not found"
 sleep 1
-python3 "$UI" has "examplename@example.com" 10 || fail "vocabulary email not in personal dictionary"
-python3 "$UI" has "zqxdyn@example.com" 5 || fail "dynamic.lm email not in personal dictionary"
+scroll_find "examplename@example.com" || fail "vocabulary email not in personal dictionary"
+scroll_find "imp.common@example.com" || fail "imported common email not in personal dictionary"
+scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 sleep 2
