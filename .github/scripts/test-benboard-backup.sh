@@ -238,6 +238,75 @@ warmup_keyboard() {
 enable_ime
 warmup_keyboard
 
+# 1b. A short base model file is replaced and does not crash the keyboard.
+launch_keyboard_model_check() {
+  local log="$1"
+  for attempt in 1 2 3 4; do
+    "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$log" 2>&1 || true
+    if wait_keyboard; then return 0; fi
+    enable_ime
+    "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+    sleep 2
+  done
+  return 1
+}
+"$ADB" root > "$OUT/model-repair-root.log" 2>&1 || true
+sleep 2
+MODEL_PATH="/data/data/$PACKAGE/files/transformer-models/ml4_q6_k.gguf"
+FULL_MODEL_SIZE=30662880
+CUT_MODEL_SIZE=20029440
+launch_keyboard_model_check "$OUT/start-model-repair-init.log" || fail "keyboard not visible before model repair check"
+"$ADB" shell input text "hello" >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+  MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
+  [ "$MODEL_SIZE" = "$FULL_MODEL_SIZE" ] && break
+  sleep 1
+done
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
+[ "$MODEL_SIZE" = "$FULL_MODEL_SIZE" ] || fail "full model not present before cut: $MODEL_SIZE"
+"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+enable_ime
+"$ADB" shell truncate -s "$CUT_MODEL_SIZE" "$MODEL_PATH" || fail "could not cut model file"
+MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
+[ "$MODEL_SIZE" = "$CUT_MODEL_SIZE" ] || fail "model file is not at the cut size after truncate: $MODEL_SIZE"
+"$ADB" logcat -c || true
+launch_keyboard_model_check "$OUT/start-model-repair.log" || fail "keyboard not visible for model repair check"
+PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+[ -n "$PID" ] || fail "keyboard process not running for model repair check"
+"$ADB" shell input text "hello" >/dev/null 2>&1 || true
+sleep 2
+"$ADB" shell input text "world" >/dev/null 2>&1 || true
+sleep 2
+"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+enable_ime
+launch_keyboard_model_check "$OUT/start-model-repair2.log" || fail "keyboard not visible after model repair restart"
+sleep 1
+"$ADB" shell input text "hello" >/dev/null 2>&1 || true
+sleep 2
+"$ADB" shell input text "world" >/dev/null 2>&1 || true
+SUGGESTION_LOGGED=0
+for i in $(seq 1 20); do
+  sleep 1
+  if [ $((i % 4)) -eq 0 ]; then
+    "$ADB" shell input text "a" >/dev/null 2>&1 || true
+  fi
+  "$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
+  if grep -q "process update suggestion strip" "$OUT/model-repair-logcat.txt"; then SUGGESTION_LOGGED=1; break; fi
+done
+if grep -q 'Fatal signal' "$OUT/model-repair-logcat.txt"; then fail "Fatal signal after short model file"; fi
+FINAL_MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
+[ "$FINAL_MODEL_SIZE" = "$FULL_MODEL_SIZE" ] || fail "model file not restored to full size: $FINAL_MODEL_SIZE"
+[ "$SUGGESTION_LOGGED" = "1" ] || fail "suggestion strip was not processed after model repair"
+echo "short model file replaced: size $FINAL_MODEL_SIZE, suggestion strip processed, no crash"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" unroot >/dev/null 2>&1 || true
+"$ADB" wait-for-device
+UID_AFTER_UNROOT=$("$ADB" shell id -u 2>/dev/null | tr -d '\r')
+[ "$UID_AFTER_UNROOT" = "2000" ] || fail "adb did not return to shell user after unroot: $UID_AFTER_UNROOT"
+
 # 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
 "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
 sleep 2

@@ -223,24 +223,56 @@ object ModelPaths {
         return modelDirectory
     }
 
+    private val defaultModelLock = Any()
+
     fun ensureDefaultModelExists(context: Context) {
-        val directory = getModelDirectory(context)
+        synchronized(defaultModelLock) {
+            val directory = getModelDirectory(context)
 
 
-        val oldFile = File(directory, "$DEPRECATED_MODEL_NAME.gguf")
-        if(oldFile.isFile) oldFile.delete()
+            val oldFile = File(directory, "$DEPRECATED_MODEL_NAME.gguf")
+            if(oldFile.isFile) oldFile.delete()
 
-        val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
-        if(!tgtFile.isFile) {
+            val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
+            val tempFile = File(context.filesDir, "$BASE_MODEL_NAME.gguf.tmp")
+            if(!tgtFile.isFile) {
+                replaceDefaultModel(context, tgtFile, tempFile)
+                return
+            }
+
+            val packagedSize = packagedDefaultModelSize(context)
+            val needsReplacement = packagedSize > 0 && tgtFile.length() < packagedSize &&
+                ModelInfoLoader(tgtFile, tgtFile.nameWithoutExtension).loadDetails()?.let { it.finetune_count == 0 } ?: true
+            if(needsReplacement) {
+                replaceDefaultModel(context, tgtFile, tempFile)
+            } else {
+                tempFile.delete()
+            }
+        }
+    }
+
+    private fun packagedDefaultModelSize(context: Context): Long {
+        return context.resources.openRawResource(BASE_MODEL_RESOURCE).use { it.available().toLong() }
+    }
+
+    private fun replaceDefaultModel(context: Context, tgtFile: File, tempFile: File) {
+        try {
             context.resources.openRawResource(BASE_MODEL_RESOURCE).use { inputStream ->
-                FileOutputStream(tgtFile).use { outputStream ->
+                FileOutputStream(tempFile).use { outputStream ->
                     var read = 0
                     val bytes = ByteArray(1024)
                     while (inputStream.read(bytes).also { read = it } != -1) {
                         outputStream.write(bytes, 0, read)
                     }
+                    outputStream.fd.sync()
                 }
             }
+            if(!tempFile.renameTo(tgtFile)) {
+                throw java.io.IOException("Could not move ${tempFile.name} to ${tgtFile.name}")
+            }
+        } catch(e: Exception) {
+            tempFile.delete()
+            throw e
         }
     }
 
