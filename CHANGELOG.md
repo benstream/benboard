@@ -9,12 +9,18 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 ### Added
 
 - Whole email addresses are imported as words from both SwiftKey files, `vocabulary.txt` and `dynamic.lm`, and counted as usable words on the import screen. An address has to be a single entry in the file; pieces of an address are not joined.
+- @names such as `@name` (letters and digits only) are learned as whole words in ordinary text boxes and offered in a side suggestion slot.
+- Learned emoji: the keyboard remembers the emoji you pick after a word and offers it in the suggestion bar after you pick it twice. It stays on your phone, is included in backups and is cleared with Personalized suggestions.
+- New **SwiftKey Light** theme, a light version of the default theme with the same layout and icons. The dark theme is still the default.
+- **SwiftKey Auto**, in the Theme list, uses SwiftKey Light in light mode and SwiftKey Dark in dark mode, and changes when the phone's mode changes.
 
 ### Fixed
 
 - Typing a whole email address now learns and suggests the whole address instead of the part before the dot. The suggestion appears in a side slot after at least three letters, only taps insert it, and a cut-off address such as "examplename@example" is no longer learned or suggested.
+- Whole email addresses learned in an email box or imported in the personal dictionary are now offered in a side suggestion slot in ordinary text boxes, even alongside many dictionary suggestions.
 - The import screen no longer says words found in both SwiftKey files are already in your dictionary; they now have their own count, such as "40 words are in both files.". What gets imported has not changed.
 - After a very fast import, the screen could stay on the "Adding phrases" progress message although the import had finished.
+- Settings keeps the status bar clock and icons readable after you rotate the phone, and settings now change with a theme that follows the phone's light or dark mode.
 
 ## 1.1.1
 
