@@ -848,21 +848,6 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell input keyevent KEYCODE_HOME
   sleep 1
-  "$ADB" shell input swipe 720 3000 720 800 300
-  sleep 2
-  "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
-  "$ADB" shell am start -W -a android.settings.INPUT_METHOD_SETTINGS > "$OUT/start-ime-settings.log" 2>&1 || true
-  sleep 2
-  "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
-  "$ADB" shell input keyevent KEYCODE_HOME
-  sleep 1
-  ICON_DATA="data:image/png;base64,$(base64 < "$(dirname "$0")/benboard_notification_icon.png" | tr -d '\n')"
-  "$ADB" shell "cmd notification post -i '$ICON_DATA' -t 'benboard' benboard-logo-test 'Notification icon check'" > "$OUT/notification-post.log" 2>&1 || true
-  sleep 1
-  "$ADB" shell cmd statusbar expand-notifications
-  sleep 2
-  "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
-  "$ADB" shell cmd statusbar collapse
   "$ADB" shell cmd uimode night no > "$OUT/uimode-light-settings.log" 2>&1 || true
   sleep 1
   ACCEL_ROTATION_BEFORE=$("$ADB" shell settings get system accelerometer_rotation 2>/dev/null | tr -d '\r')
@@ -887,6 +872,21 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   fi
   "$ADB" shell input keyevent KEYCODE_HOME
   sleep 1
+  "$ADB" shell input swipe 720 3000 720 800 300
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
+  "$ADB" shell am start -W -a android.settings.INPUT_METHOD_SETTINGS > "$OUT/start-ime-settings.log" 2>&1 || true
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  ICON_DATA="data:image/png;base64,$(base64 < "$(dirname "$0")/benboard_notification_icon.png" | tr -d '\n')"
+  "$ADB" shell "cmd notification post -i '$ICON_DATA' -t 'benboard' benboard-logo-test 'Notification icon check'" > "$OUT/notification-post.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell cmd statusbar expand-notifications
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
+  "$ADB" shell cmd statusbar collapse
   "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
   sleep 2
   if scroll_tap "Theme" 10; then
