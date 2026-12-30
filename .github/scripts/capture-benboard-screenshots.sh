@@ -859,6 +859,44 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell input keyevent KEYCODE_HOME
   sleep 1
+  "$ADB" shell cmd uimode night no > "$OUT/uimode-light-settings.log" 2>&1 || true
+  sleep 1
+  ACCEL_ROTATION_BEFORE=$("$ADB" shell settings get system accelerometer_rotation 2>/dev/null | tr -d '\r')
+  USER_ROTATION_BEFORE=$("$ADB" shell settings get system user_rotation 2>/dev/null | tr -d '\r')
+  "$ADB" shell settings put system accelerometer_rotation 0 > "$OUT/rotation-lock.log" 2>&1 || true
+  "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait-start.log" 2>&1 || true
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-rotation.log" 2>&1 || true
+  sleep 3
+  "$ADB" exec-out screencap -p > "$OUT/27-settings-dark-portrait.png"
+  "$ADB" shell settings put system user_rotation 1 > "$OUT/rotation-landscape.log" 2>&1 || true
+  sleep 3
+  "$ADB" shell dumpsys window windows > "$OUT/rotation-landscape-windows.txt" 2>&1 || true
+  "$ADB" exec-out screencap -p > "$OUT/28-settings-dark-landscape.png"
+  "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
+  sleep 3
+  "$ADB" exec-out screencap -p > "$OUT/29-settings-dark-portrait-again.png"
+  for shot in 27-settings-dark-portrait.png 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png; do
+    if [ ! -s "$OUT/$shot" ]; then
+      echo "Missing rotation screenshot: $shot" >&2
+      exit 1
+    fi
+  done
+  if cmp -s "$OUT/27-settings-dark-portrait.png" "$OUT/28-settings-dark-landscape.png"; then
+    echo "Rotation screenshots 27 and 28 are identical" >&2
+    exit 1
+  fi
+  if cmp -s "$OUT/28-settings-dark-landscape.png" "$OUT/29-settings-dark-portrait-again.png"; then
+    echo "Rotation screenshots 28 and 29 are identical" >&2
+    exit 1
+  fi
+  if [ -n "$ACCEL_ROTATION_BEFORE" ] && [ "$ACCEL_ROTATION_BEFORE" != "null" ]; then
+    "$ADB" shell settings put system accelerometer_rotation "$ACCEL_ROTATION_BEFORE" > "$OUT/rotation-restore.log" 2>&1 || true
+  fi
+  if [ -n "$USER_ROTATION_BEFORE" ] && [ "$USER_ROTATION_BEFORE" != "null" ]; then
+    "$ADB" shell settings put system user_rotation "$USER_ROTATION_BEFORE" > "$OUT/rotation-user-restore.log" 2>&1 || true
+  fi
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
   "$ADB" shell input swipe 720 3000 720 800 300
   sleep 2
   "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
