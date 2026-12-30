@@ -881,8 +881,18 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   if scroll_tap "Theme" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/29-theme-picker.png"
-    if scroll_tap "Dynamic Auto" 10; then
+    DYNAMIC_COORDS=""
+    for i in $(seq 1 24); do
+      if DYNAMIC_COORDS=$(python3 "$UI" wait_text "Dynamic Auto" 2); then
+        break
+      fi
+      "$ADB" shell input swipe 720 2400 720 900 300
       sleep 1
+    done
+    if [ -n "$DYNAMIC_COORDS" ]; then
+      "$ADB" shell input tap $DYNAMIC_COORDS
+      sleep 1
+      "$ADB" exec-out screencap -p > "$OUT/29-theme-picker-dynamic.png"
       "$ADB" shell input keyevent KEYCODE_BACK
       sleep 1
       scroll_top
