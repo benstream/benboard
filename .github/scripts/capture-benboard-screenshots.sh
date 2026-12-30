@@ -865,6 +865,8 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell cmd statusbar collapse
   "$ADB" shell cmd uimode night no > "$OUT/uimode-light-settings.log" 2>&1 || true
   sleep 1
+  ACCEL_ROTATION_BEFORE=$("$ADB" shell settings get system accelerometer_rotation 2>/dev/null | tr -d '\r')
+  USER_ROTATION_BEFORE=$("$ADB" shell settings get system user_rotation 2>/dev/null | tr -d '\r')
   "$ADB" shell settings put system accelerometer_rotation 0 > "$OUT/rotation-lock.log" 2>&1 || true
   "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait-start.log" 2>&1 || true
   "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-rotation.log" 2>&1 || true
@@ -877,6 +879,12 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
   sleep 3
   "$ADB" exec-out screencap -p > "$OUT/29-settings-dark-portrait-again.png"
+  if [ -n "$ACCEL_ROTATION_BEFORE" ] && [ "$ACCEL_ROTATION_BEFORE" != "null" ]; then
+    "$ADB" shell settings put system accelerometer_rotation "$ACCEL_ROTATION_BEFORE" > "$OUT/rotation-restore.log" 2>&1 || true
+  fi
+  if [ -n "$USER_ROTATION_BEFORE" ] && [ "$USER_ROTATION_BEFORE" != "null" ]; then
+    "$ADB" shell settings put system user_rotation "$USER_ROTATION_BEFORE" > "$OUT/rotation-user-restore.log" 2>&1 || true
+  fi
   scroll_top
   if scroll_tap "Theme" 10; then
     sleep 1
@@ -913,6 +921,9 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
           sleep 1
         fi
       fi
+    else
+      echo "Dynamic Auto theme not found in the theme picker" >&2
+      exit 1
     fi
   fi
   "$ADB" shell input keyevent KEYCODE_HOME
@@ -1030,6 +1041,12 @@ check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
 check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  check_different 27-settings-dark-portrait.png 28-settings-dark-landscape.png
+  check_different 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png
+  check_different 29a-dynamic-settings-light.png 29b-dynamic-settings-dark.png
+  check_different 29b-dynamic-settings-dark.png 29c-dynamic-settings-light-again.png
+fi
 fi
 
 ls -lh "$OUT"
