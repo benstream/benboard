@@ -557,6 +557,49 @@ assert_no_completion_slot_ci() {
   done
 }
 
+check_side_at_name() {
+  local prefix="$1" target="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    open_text_box
+    clear_text_box
+    tap_at
+    type_word "$prefix"
+    sleep 2
+    tap_suggestion_slot "$slot"
+    sleep 0.8
+    text=$(read_text_box)
+    echo "slot $slot after @$prefix ($label): [$text]"
+    if printf '%s' "$text" | grep -Fq "$target"; then
+      if [ "$slot" = "2" ]; then
+        fail "$label: @name is in the middle slot"
+      fi
+      echo "found $target in side slot $slot ($label): [$text]"
+      return 0
+    fi
+  done
+  fail "expected $target in a side suggestion slot after @$prefix ($label)"
+}
+
+assert_no_side_at_name() {
+  local prefix="$1" target="$2" label="$3" slot text
+  for slot in 1 2 3; do
+    open_text_box
+    clear_text_box
+    tap_at
+    type_word "$prefix"
+    sleep 2
+    tap_suggestion_slot "$slot"
+    sleep 0.8
+    text=$(read_text_box)
+    echo "slot $slot after @$prefix ($label): [$text]"
+    if printf '%s' "$text" | grep -Fq "$target"; then
+      fail "unexpected $target after @$prefix ($label): [$text]"
+    fi
+  done
+}
+
+
+
 # 1. Baseline autocorrect for i and im, before any address is remembered.
 open_text_box
 clear_text_box
@@ -891,8 +934,7 @@ echo "home.then: [$HOME_THEN]"
 printf '%s' "$HOME_THEN" | grep -Fq "Home. " || fail "missing space after a full stop: [$HOME_THEN]"
 clear_text_box
 type_word "hello"
-press_space
-press_space
+"$ADB" shell 'input tap 720 3028; input tap 720 3028'
 sleep 0.5
 DOUBLE=$(read_text_box)
 echo "double space: [$DOUBLE]"
@@ -992,6 +1034,7 @@ scroll_find "imp.common@example.com" || fail "imported common email not in perso
 scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
 open_text_box
+check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
 check_side_email "hi imp" "imp.common@example.com" "imported-email-common"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
@@ -1031,6 +1074,129 @@ BLACKLIST_ADD=$(python3 "$UI" wait_right "Add to blacklist" 10) || fail "Blackli
 sleep 1
 open_text_box
 assert_no_completion_slot_any "hi anna" "$ANNA_EMAIL" "removed-address"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 11. @names are learned and offered in a side slot.
+open_text_box
+clear_text_box
+tap_at
+type_word "qzxatname"
+press_space
+NAME_TYPED=$(read_text_box)
+echo "typed at name: [$NAME_TYPED]"
+printf '%s' "$NAME_TYPED" | grep -Fq "@qzxatname" || fail "at name was not typed whole: [$NAME_TYPED]"
+check_side_at_name "qzx" "@qzxatname" "at-name"
+clear_text_box
+tap_at
+type_word "hom"
+sleep 2
+screenshot "11-at-hom-suggestions"
+for slot in 1 2 3; do
+  open_text_box
+  clear_text_box
+  tap_at
+  type_word "hom"
+  sleep 2
+  tap_suggestion_slot "$slot"
+  sleep 0.8
+  AT_HOM_TEXT=$(read_text_box)
+  echo "slot $slot after @hom keeps at: [$AT_HOM_TEXT]"
+  case "$AT_HOM_TEXT" in
+    @*) ;;
+    *) fail "tapping slot $slot after @hom removed @: [$AT_HOM_TEXT]" ;;
+  esac
+done
+clear_text_box
+
+assert_no_side_at_name "qz" "@qzxatname" "at-name-two-letters"
+check_side_at_name "qzx" "@qzxatname" "at-name"
+# Space and full stop must not insert the @name.
+clear_text_box
+tap_at
+type_word "qzx"
+press_space
+sleep 0.5
+AT_SPACE=$(read_text_box)
+echo "after space with @qzx: [$AT_SPACE]"
+if printf '%s' "$AT_SPACE" | grep -Fq "@qzxatname"; then
+  fail "space inserted @name: [$AT_SPACE]"
+fi
+clear_text_box
+tap_at
+type_word "qzx"
+tap_period
+sleep 0.5
+AT_PERIOD=$(read_text_box)
+echo "after full stop with @qzx: [$AT_PERIOD]"
+if printf '%s' "$AT_PERIOD" | grep -Fq "@qzxatname"; then
+  fail "full stop inserted @name: [$AT_PERIOD]"
+fi
+# A name with a common beginning is offered.
+clear_text_box
+tap_at
+type_word "annaqzx"
+press_space
+check_side_at_name "ann" "@annaqzx" "at-name-common"
+# A name typed in a password box is never offered.
+open_dev_text_edit
+scroll_find "password next" || fail "password field not found for at-name check"
+PASSWORD_COORDS=$(python3 "$UI" wait "password next" 10) || fail "password field coords not found"
+"$ADB" shell input tap $PASSWORD_COORDS
+wait_keyboard || fail "keyboard not visible for password at-name check"
+sleep 1
+clear_text_box
+tap_at
+type_word "qzxatpass"
+sleep 1
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_text_box
+assert_no_side_at_name "qzx" "@qzxatpass" "at-name-password"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_text_box
+clear_text_box
+tap_at
+type_word "zqxfirst"
+tap_period
+type_word "last"
+press_space
+clear_text_box
+tap_at
+type_word "zqxf"
+sleep 2
+assert_no_side_at_name "zqxf" "@zqxfirst" "at-name-dot-cutoff"
+# A blocked word must not come back as an @name.
+clear_text_box
+tap_at
+type_word "qzxblock"
+press_space
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found for at-name blacklist"
+scroll_tap "Word Blacklist" || fail "Word Blacklist not found for at-name blacklist"
+tap_text "Add to blacklist" 10 || fail "Blacklist add field not found for at-name blacklist"
+"$ADB" shell input text "qzxblock"
+sleep 1
+BLOCK_ADD=$(python3 "$UI" wait_right "Add to blacklist" 10) || fail "Blacklist add button not found for at-name blacklist"
+"$ADB" shell input tap $BLOCK_ADD
+sleep 1
+assert_no_side_at_name "qzxbl" "@qzxblock" "at-name-blocked"
+# A picked suggestion followed by @ keeps a space.
+clear_text_box
+type_word "hello"
+sleep 2
+tap_suggestion_slot 1
+sleep 0.8
+tap_at
+sleep 0.5
+HELLO_AT=$(read_text_box)
+echo "hello picked then @: [$HELLO_AT]"
+printf '%s' "$HELLO_AT" | grep -Fq " @" || fail "no space before @ after picked suggestion: [$HELLO_AT]"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
