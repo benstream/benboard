@@ -223,24 +223,30 @@ object ModelPaths {
         return modelDirectory
     }
 
+    private val defaultModelLock = Any()
+
     fun ensureDefaultModelExists(context: Context) {
-        val directory = getModelDirectory(context)
+        synchronized(defaultModelLock) {
+            val directory = getModelDirectory(context)
 
 
-        val oldFile = File(directory, "$DEPRECATED_MODEL_NAME.gguf")
-        if(oldFile.isFile) oldFile.delete()
+            val oldFile = File(directory, "$DEPRECATED_MODEL_NAME.gguf")
+            if(oldFile.isFile) oldFile.delete()
 
-        val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
-        if(!tgtFile.isFile) {
-            replaceDefaultModel(context, tgtFile)
-            return
-        }
+            val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
+            val tempFile = File(context.filesDir, "$BASE_MODEL_NAME.gguf.tmp")
+            if(!tgtFile.isFile) {
+                replaceDefaultModel(context, tgtFile, tempFile)
+                return
+            }
 
-        val packagedSize = packagedDefaultModelSize(context)
-        if(packagedSize > 0 && tgtFile.length() < packagedSize) {
-            val info = ModelInfoLoader(tgtFile, tgtFile.nameWithoutExtension).loadDetails()
-            if(info == null || info.finetune_count == 0) {
-                replaceDefaultModel(context, tgtFile)
+            val packagedSize = packagedDefaultModelSize(context)
+            val needsReplacement = packagedSize > 0 && tgtFile.length() < packagedSize &&
+                ModelInfoLoader(tgtFile, tgtFile.nameWithoutExtension).loadDetails()?.let { it.finetune_count == 0 } ?: true
+            if(needsReplacement) {
+                replaceDefaultModel(context, tgtFile, tempFile)
+            } else {
+                tempFile.delete()
             }
         }
     }
@@ -249,8 +255,7 @@ object ModelPaths {
         return context.resources.openRawResource(BASE_MODEL_RESOURCE).use { it.available().toLong() }
     }
 
-    private fun replaceDefaultModel(context: Context, tgtFile: File) {
-        val tempFile = File(context.filesDir, "${tgtFile.name}.${System.nanoTime()}.tmp")
+    private fun replaceDefaultModel(context: Context, tgtFile: File, tempFile: File) {
         try {
             context.resources.openRawResource(BASE_MODEL_RESOURCE).use { inputStream ->
                 FileOutputStream(tempFile).use { outputStream ->

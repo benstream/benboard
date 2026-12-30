@@ -259,13 +259,13 @@ MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 enable_ime
 "$ADB" shell truncate -s "$CUT_MODEL_SIZE" "$MODEL_PATH" || fail "could not cut model file"
+MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
+[ "$MODEL_SIZE" = "$CUT_MODEL_SIZE" ] || fail "model file is not at the cut size after truncate: $MODEL_SIZE"
 "$ADB" logcat -c || true
 "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair.log" 2>&1 || true
 wait_keyboard || fail "keyboard not visible for model repair check"
 PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || fail "keyboard process not running for model repair check"
-MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
-[ "$MODEL_SIZE" = "$CUT_MODEL_SIZE" ] || fail "model file is not at the cut size before typing: $MODEL_SIZE"
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 sleep 2
 "$ADB" shell input text "world" >/dev/null 2>&1 || true
@@ -283,7 +283,9 @@ echo "short model file replaced: size $FINAL_MODEL_SIZE, suggestion strip proces
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 "$ADB" unroot >/dev/null 2>&1 || true
-sleep 2
+"$ADB" wait-for-device
+UID_AFTER_UNROOT=$("$ADB" shell id -u 2>/dev/null | tr -d '\r')
+[ "$UID_AFTER_UNROOT" = "2000" ] || fail "adb did not return to shell user after unroot: $UID_AFTER_UNROOT"
 
 # 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
 "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true

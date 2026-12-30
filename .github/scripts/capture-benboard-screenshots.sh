@@ -140,6 +140,7 @@ if [ "$BOOTED" != "1" ]; then
 fi
 sleep 5
 "$ADB" logcat -G 16M >/dev/null 2>&1 || true
+"$ADB" shell setprop persist.logd.size 16M >/dev/null 2>&1 || true
 echo "logcat buffer after -G 16M:"
 "$ADB" logcat -g 2>&1 | tr -d '\r' || true
 
@@ -266,6 +267,7 @@ try_apk() {
   fi
   enable_ime
   "$ADB" logcat -c >/dev/null 2>&1 || true
+  "$ADB" logcat -G 16M >/dev/null 2>&1 || true
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
   if wait_keyboard_visible "$label"; then
     return 0
