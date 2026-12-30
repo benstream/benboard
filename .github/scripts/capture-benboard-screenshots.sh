@@ -880,6 +880,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   scroll_top
   if scroll_tap "Theme" 10; then
     sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/29-theme-picker.png"
     if scroll_tap "Dynamic Auto" 10; then
       sleep 1
       "$ADB" shell input keyevent KEYCODE_BACK
