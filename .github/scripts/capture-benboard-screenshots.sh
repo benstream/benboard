@@ -863,6 +863,49 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   sleep 2
   "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
   "$ADB" shell cmd statusbar collapse
+  "$ADB" shell cmd uimode night no > "$OUT/uimode-light-settings.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell settings put system accelerometer_rotation 0 > "$OUT/rotation-lock.log" 2>&1 || true
+  "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait-start.log" 2>&1 || true
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-rotation.log" 2>&1 || true
+  sleep 3
+  "$ADB" exec-out screencap -p > "$OUT/27-settings-dark-portrait.png"
+  "$ADB" shell settings put system user_rotation 1 > "$OUT/rotation-landscape.log" 2>&1 || true
+  sleep 3
+  "$ADB" shell dumpsys window windows > "$OUT/rotation-landscape-windows.txt" 2>&1 || true
+  "$ADB" exec-out screencap -p > "$OUT/28-settings-dark-landscape.png"
+  "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
+  sleep 3
+  "$ADB" exec-out screencap -p > "$OUT/29-settings-dark-portrait-again.png"
+  scroll_top
+  if scroll_tap "Theme" 10; then
+    sleep 1
+    if scroll_tap "Dynamic Auto" 10; then
+      sleep 1
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      scroll_top
+      "$ADB" shell cmd uimode night no > "$OUT/uimode-dynamic-light.log" 2>&1 || true
+      sleep 2
+      "$ADB" exec-out screencap -p > "$OUT/29a-dynamic-settings-light.png"
+      "$ADB" shell cmd uimode night yes > "$OUT/uimode-dynamic-dark.log" 2>&1 || true
+      sleep 3
+      "$ADB" exec-out screencap -p > "$OUT/29b-dynamic-settings-dark.png"
+      "$ADB" shell cmd uimode night no > "$OUT/uimode-dynamic-light-again.log" 2>&1 || true
+      sleep 3
+      "$ADB" exec-out screencap -p > "$OUT/29c-dynamic-settings-light-again.png"
+      if scroll_tap "Theme" 10; then
+        sleep 1
+        if scroll_tap "SwiftKey Dark" 10; then
+          sleep 1
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 1
+        fi
+      fi
+    fi
+  fi
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
   "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
   sleep 2
   if scroll_tap "Theme" 10; then
@@ -888,14 +931,6 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
           sleep 1
           scroll_top
           "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
-          "$ADB" shell settings put system accelerometer_rotation 0 > "$OUT/rotation-lock.log" 2>&1 || true
-          "$ADB" shell settings put system user_rotation 1 > "$OUT/rotation-landscape.log" 2>&1 || true
-          sleep 3
-          "$ADB" shell dumpsys window windows > "$OUT/rotation-landscape-windows.txt" 2>&1 || true
-          "$ADB" exec-out screencap -p > "$OUT/27-settings-dark-landscape.png"
-          "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
-          sleep 3
-          "$ADB" exec-out screencap -p > "$OUT/28-settings-dark-portrait-again.png"
         fi
       fi
     fi

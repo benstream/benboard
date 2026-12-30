@@ -277,7 +277,12 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        updateEdgeToEdge()
+        themeOption.value?.let { option ->
+            themeProvider = BasicThemeProvider(
+                context = this,
+                colorScheme = option.obtainColors(this)
+            )
+        }
         window.decorView.post { updateEdgeToEdge() }
     }
 
