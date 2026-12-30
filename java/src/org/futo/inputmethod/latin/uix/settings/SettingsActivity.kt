@@ -278,6 +278,7 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
         super.onConfigurationChanged(newConfig)
 
         updateEdgeToEdge()
+        window.decorView.post { updateEdgeToEdge() }
     }
 
     override fun onResume() {
