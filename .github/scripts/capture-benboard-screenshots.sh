@@ -986,6 +986,10 @@ check_different() {
     exit 1
   fi
 }
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  check_different 27-settings-dark-portrait.png 28-settings-dark-landscape.png
+  check_different 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png
+fi
 check_different 01-first-open-immediate.png 02-first-open-5s.png
 check_different 03-first-open-auto-shift.png 04-auto-tap-caps-lock.png
 check_different 04-auto-tap-caps-lock.png 04a-auto-tap-off.png
@@ -1000,10 +1004,6 @@ check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
 check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
-if [ "$RELEASE_VARIANT" = "0" ]; then
-  check_different 27-settings-dark-portrait.png 28-settings-dark-landscape.png
-  check_different 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png
-fi
 fi
 
 ls -lh "$OUT"
