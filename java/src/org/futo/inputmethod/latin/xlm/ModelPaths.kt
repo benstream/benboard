@@ -232,15 +232,42 @@ object ModelPaths {
 
         val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
         if(!tgtFile.isFile) {
+            replaceDefaultModel(context, tgtFile)
+            return
+        }
+
+        val packagedSize = packagedDefaultModelSize(context)
+        if(packagedSize > 0 && tgtFile.length() < packagedSize) {
+            val info = ModelInfoLoader(tgtFile, tgtFile.nameWithoutExtension).loadDetails()
+            if(info == null || info.finetune_count == 0) {
+                replaceDefaultModel(context, tgtFile)
+            }
+        }
+    }
+
+    private fun packagedDefaultModelSize(context: Context): Long {
+        return context.resources.openRawResource(BASE_MODEL_RESOURCE).use { it.available().toLong() }
+    }
+
+    private fun replaceDefaultModel(context: Context, tgtFile: File) {
+        val tempFile = File(context.filesDir, "${tgtFile.name}.${System.nanoTime()}.tmp")
+        try {
             context.resources.openRawResource(BASE_MODEL_RESOURCE).use { inputStream ->
-                FileOutputStream(tgtFile).use { outputStream ->
+                FileOutputStream(tempFile).use { outputStream ->
                     var read = 0
                     val bytes = ByteArray(1024)
                     while (inputStream.read(bytes).also { read = it } != -1) {
                         outputStream.write(bytes, 0, read)
                     }
+                    outputStream.fd.sync()
                 }
             }
+            if(!tempFile.renameTo(tgtFile)) {
+                throw java.io.IOException("Could not move ${tempFile.name} to ${tgtFile.name}")
+            }
+        } catch(e: Exception) {
+            tempFile.delete()
+            throw e
         }
     }
 
