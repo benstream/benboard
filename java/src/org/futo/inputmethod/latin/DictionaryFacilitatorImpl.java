@@ -281,6 +281,14 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
         if(email == null) return;
 
         int at = email.indexOf('@');
+        if (at == 0) {
+            if (!AtNameKt.isWholeAtName(email)) return;
+            if (mEmailDictionary != null) {
+                mEmailDictionary.addEntryNow(NgramContext.BEGINNING_OF_SENTENCE, 32, email);
+            }
+            return;
+        }
+
         if (at <= 0) return;
         if (at != email.lastIndexOf('@')) return;
         if (at == email.length() - 1) return;
@@ -854,6 +862,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
 
         updateDictionaryGroupWeights();
 
+
         if (keyboard.mId.mMode == KeyboardId.MODE_EMAIL && mEmailDictionary != null) {
             final boolean isTypingDomain = ngramContext.fullContext.contains("@");
             final NgramContext ngramContextForEmail = isTypingDomain ? NgramContext.EMAIL_DOMAIN : NgramContext.BEGINNING_OF_SENTENCE;
@@ -909,8 +918,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         dictionary.getSuggestions(composedData, ngramContext,
                                 proximityInfoHandle, settingsValuesForSuggestion, sessionId,
                                 weightForLocale, weightOfLangModelVsSpatialModel);
-                if (null == dictionarySuggestions) continue;
-                suggestionResults.addAll(dictionarySuggestions);
+                if (null == dictionarySuggestions) continue;                suggestionResults.addAll(dictionarySuggestions);
                 if (null != suggestionResults.mRawSuggestions) {
                     suggestionResults.mRawSuggestions.addAll(dictionarySuggestions);
                 }
@@ -925,7 +933,10 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             final ComposedData composedData, final Keyboard keyboard,
             final SettingsValuesForSuggestion settingsValuesForSuggestion) {
         final String typedWord = composedData.mTypedWord;
-        if (typedWord == null || typedWord.length() < 3 || typedWord.indexOf('@') >= 0) {
+        final boolean isAtName = typedWord != null && typedWord.startsWith("@");
+        final int minLength = isAtName ? 4 : 3;
+        if (typedWord == null || typedWord.length() < minLength
+                || (typedWord.indexOf('@') >= 0 && !isAtName)) {
             return null;
         }
         final ArrayList<SuggestedWordInfo> matches = new ArrayList<>();
@@ -940,8 +951,9 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 for (SuggestedWordInfo suggestion : dictionarySuggestions) {
                     final String word = suggestion.mWord;
                     if (word == null || word.length() <= typedWord.length()
-                            || word.indexOf('@') <= 0 || !EmailAddressKt.isWholeEmailAddress(word)
                             || !word.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
+                    if (isAtName ? !AtNameKt.isWholeAtName(word)
+                            : !EmailAddressKt.isWholeEmailAddress(word)) continue;
                     final String key = word.toLowerCase(Locale.ROOT);
                     if (seen.contains(key)) continue;
                     seen.add(key);
@@ -955,6 +967,8 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             for (String word : ((UserBinaryDictionary) dictionary).getWholeEmailAddresses()) {
                 if (word == null || word.length() <= typedWord.length()
                         || !word.regionMatches(true, 0, typedWord, 0, typedWord.length())) continue;
+                if (isAtName ? !AtNameKt.isWholeAtName(word)
+                        : !EmailAddressKt.isWholeEmailAddress(word)) continue;
                 final String key = word.toLowerCase(Locale.ROOT);
                 if (seen.contains(key)) continue;
                 seen.add(key);

@@ -36,6 +36,7 @@ import org.futo.inputmethod.keyboard.Keyboard;
 import org.futo.inputmethod.keyboard.KeyboardSwitcher;
 import org.futo.inputmethod.latin.BinaryDictionary;
 import org.futo.inputmethod.latin.DictionaryFacilitator;
+import org.futo.inputmethod.latin.AtNameKt;
 import org.futo.inputmethod.latin.EmailAddressKt;
 import org.futo.inputmethod.latin.LastComposedWord;
 import org.futo.inputmethod.latin.NgramContext;
@@ -106,6 +107,7 @@ public final class InputLogic {
     // TODO : make all these fields private as soon as possible.
     // Current space state of the input method. This can be any of the above constants.
     private int mSpaceState;
+    private boolean mSuppressAtNameLearning;
     // Never null
     public SuggestedWords mSuggestedWords = SuggestedWords.getEmptyInstance();
     public final Suggest mSuggest;
@@ -1072,6 +1074,7 @@ public final class InputLogic {
         final int codePoint = event.mCodePoint;
         mSpaceState = SpaceState.NONE;
 
+
         if(codePoint == Constants.CODE_SPACE
                 && inputTransaction.mSpaceState == SpaceState.ANTIPHANTOM) {
             startDoubleSpacePeriodCountdown(inputTransaction);
@@ -1129,6 +1132,7 @@ public final class InputLogic {
             }
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
+
 
         if (mWordComposer.isCursorFrontOrMiddleOfComposingWord() || mWordComposer.isBatchMode()) {
             // If we are in the middle of a recorrection, we need to commit the recorrection
@@ -1238,6 +1242,10 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
+            final String atNameWord = mWordComposer.getTypedWord();
+            final CharSequence atNameText = mConnection.getTextBeforeCursor(atNameWord.length() + 2, 0);
+            mSuppressAtNameLearning = !Character.isWhitespace(codePoint)
+                    && AtNameKt.isAtNameTyping(atNameWord, atNameText);
             if (settingsValues.mAutoCorrectionEnabledPerUserSettings
                     && Suggest.shouldCodePointAutocorrect(codePoint)) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
@@ -1249,6 +1257,8 @@ public final class InputLogic {
                         StringUtils.newSingleCodePointString(codePoint));
             }
         }
+
+        mSuppressAtNameLearning = false;
 
         final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event,
                 inputTransaction);
@@ -2041,6 +2051,7 @@ public final class InputLogic {
                 mRecapitalizeStatus.getNewCursorEnd());
     }
 
+
     private void performAdditionToUserHistoryDictionary(final SettingsValues settingsValues,
             final String suggestion, @Nonnull final NgramContext ngramContext, final int importance) {
         // If correction is not enabled, we don't add words to the user history dictionary.
@@ -2059,6 +2070,15 @@ public final class InputLogic {
 
         if (TextUtils.isEmpty(suggestion)) return;
         String learningWord = suggestion;
+        if (suggestion.indexOf('@') == -1) {
+            final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(suggestion.length() + 2, 0);
+            final String atName = AtNameKt.atNameWordToLearn(suggestion, textBeforeCursor);
+            if (atName != null) {
+                if (mSuppressAtNameLearning) return;
+                mDictionaryFacilitator.onEmailTyped(atName);
+                return;
+            }
+        }
         if (suggestion.indexOf('@') != -1) {
             final CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(96, 0);
             learningWord = EmailAddressKt.emailWordToLearn(suggestion, textBeforeCursor);
