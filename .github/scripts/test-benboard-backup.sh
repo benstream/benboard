@@ -263,7 +263,13 @@ MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 [ "$MODEL_SIZE" = "$CUT_MODEL_SIZE" ] || fail "model file is not at the cut size after truncate: $MODEL_SIZE"
 "$ADB" logcat -c || true
 "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair.log" 2>&1 || true
-wait_keyboard || fail "keyboard not visible for model repair check"
+if ! wait_keyboard; then
+  enable_ime
+  "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair.log" 2>&1 || true
+  wait_keyboard || fail "keyboard not visible for model repair check"
+fi
 PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || fail "keyboard process not running for model repair check"
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
