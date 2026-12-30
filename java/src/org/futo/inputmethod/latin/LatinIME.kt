@@ -530,6 +530,7 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
         latinIMELegacy.onConfigurationChanged(newConfig)
         super.onConfigurationChanged(newConfig)
         uixManager.updateLocaleOnCfgChanged()
+        updateColorsIfDynamicChanged()
     }
 
     override fun onInitializeInterface() {
