@@ -20,7 +20,7 @@ benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](htt
 - The import screen no longer says words found in both SwiftKey files are already in your dictionary; they now have their own count, such as "40 words are in both files.". What gets imported has not changed.
 - After a very fast import, the screen could stay on the "Adding phrases" progress message although the import had finished.
 - With a dark theme on a phone in light mode, the clock and icons at the top of Settings could turn dark after you rotate the phone. They now stay readable, and Settings changes color right away with a theme that follows the phone.
-- benboard could keep crashing if its word prediction model file was cut short (for example, by closing the app during its first copy). A short file is now replaced by itself.
+- benboard could keep crashing if its word prediction model file was cut short (for example, if benboard was stopped while first copying it). A short file is now replaced automatically.
 
 ## 1.1.1
 
