@@ -4,17 +4,23 @@ benboard's own changes are listed here, newest first. Everything else comes from
 
 benboard is based on FUTO Keyboard's `master` branch at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (December 24, 2026).
 
-## Unreleased
+## 1.2
 
 ### Added
 
 - Whole email addresses are imported as words from both SwiftKey files, `vocabulary.txt` and `dynamic.lm`, and counted as usable words on the import screen. An address has to be a single entry in the file; pieces of an address are not joined.
+- @names such as `@name` (letters and digits only) are learned as whole words in ordinary text boxes and offered in a side suggestion slot.
+- Learned emoji: the keyboard remembers the emoji you pick after a word and offers it in the suggestion bar after you pick it twice. It stays on your phone, is included in backups, and is cleared when you turn off Personalized suggestions.
+- New **SwiftKey Light** theme, a light version of the default theme with the same layout and icons. The dark theme is still the default.
+- **SwiftKey Auto**, in the Theme list, uses SwiftKey Light in light mode and SwiftKey Dark in dark mode, and changes when the phone's mode changes.
 
 ### Fixed
 
-- Typing a whole email address now learns and suggests the whole address instead of the part before the dot. The suggestion appears in a side slot after at least three letters, only taps insert it, and a cut-off address such as "examplename@example" is no longer learned or suggested.
-- The import screen no longer says words found in both `vocabulary.txt` and `dynamic.lm` are already in your dictionary. They now have their own count, such as "40 words are in both files.", on the confirm screen and after importing. What gets imported has not changed.
-- Importing SwiftKey words and phrases no longer leaves the screen stuck on the "Adding phrases" progress message after the import has finished. On a very fast import, the finished screen could be replaced by the last progress update.
+- Typing a whole email address now learns and suggests the whole address instead of the part before the dot. The suggestion appears in a side slot after at least three letters, even when many words start the same way, only taps insert it, and a cut-off address such as "examplename@example" is no longer learned or suggested.
+- The import screen no longer says words found in both SwiftKey files are already in your dictionary; they now have their own count, such as "40 words are in both files.". What gets imported has not changed.
+- After a very fast import, the screen could stay on the "Adding phrases" progress message although the import had finished.
+- With a dark theme on a phone in light mode, the clock and icons at the top of Settings could turn dark after you rotate the phone. They now stay readable, and Settings changes color right away with a theme that follows the phone.
+- benboard could keep crashing if its word prediction model file was cut short (for example, if benboard was stopped while first copying it). A short file is now replaced automatically.
 
 ## 1.1.1
 
