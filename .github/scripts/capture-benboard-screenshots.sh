@@ -888,6 +888,14 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
           sleep 1
           scroll_top
           "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+          "$ADB" shell settings put system accelerometer_rotation 0 > "$OUT/rotation-lock.log" 2>&1 || true
+          "$ADB" shell settings put system user_rotation 1 > "$OUT/rotation-landscape.log" 2>&1 || true
+          sleep 3
+          "$ADB" shell dumpsys window windows > "$OUT/rotation-landscape-windows.txt" 2>&1 || true
+          "$ADB" exec-out screencap -p > "$OUT/27-settings-dark-landscape.png"
+          "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
+          sleep 3
+          "$ADB" exec-out screencap -p > "$OUT/28-settings-dark-portrait-again.png"
         fi
       fi
     fi
