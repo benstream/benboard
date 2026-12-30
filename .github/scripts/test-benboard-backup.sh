@@ -282,6 +282,8 @@ FINAL_MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r
 echo "short model file replaced: size $FINAL_MODEL_SIZE, suggestion strip processed, no crash"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
+"$ADB" unroot >/dev/null 2>&1 || true
+sleep 2
 
 # 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
 "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
