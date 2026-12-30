@@ -463,6 +463,11 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
         run: bash .github/scripts/verify-space-below.sh
 
+      - name: Test Dynamic Auto settings mode on Android 13
+        env:
+          BENBOARD_APK: dist/benboard-x86_64.apk
+        run: bash .github/scripts/test-benboard-settings-mode.sh
+
       - name: Upload space below results
         if: always()
         uses: actions/upload-artifact@v4

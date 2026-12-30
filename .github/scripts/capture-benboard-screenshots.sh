@@ -885,47 +885,6 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   if [ -n "$USER_ROTATION_BEFORE" ] && [ "$USER_ROTATION_BEFORE" != "null" ]; then
     "$ADB" shell settings put system user_rotation "$USER_ROTATION_BEFORE" > "$OUT/rotation-user-restore.log" 2>&1 || true
   fi
-  scroll_top
-  if scroll_tap "Theme" 10; then
-    sleep 1
-    "$ADB" exec-out screencap -p > "$OUT/29-theme-picker.png"
-    DYNAMIC_COORDS=""
-    for i in $(seq 1 24); do
-      if DYNAMIC_COORDS=$(python3 "$UI" wait_text "Dynamic Auto" 2); then
-        break
-      fi
-      "$ADB" shell input swipe 720 2400 720 900 300
-      sleep 1
-    done
-    if [ -n "$DYNAMIC_COORDS" ]; then
-      "$ADB" shell input tap $DYNAMIC_COORDS
-      sleep 1
-      "$ADB" exec-out screencap -p > "$OUT/29-theme-picker-dynamic.png"
-      "$ADB" shell input keyevent KEYCODE_BACK
-      sleep 1
-      scroll_top
-      "$ADB" shell cmd uimode night no > "$OUT/uimode-dynamic-light.log" 2>&1 || true
-      sleep 2
-      "$ADB" exec-out screencap -p > "$OUT/29a-dynamic-settings-light.png"
-      "$ADB" shell cmd uimode night yes > "$OUT/uimode-dynamic-dark.log" 2>&1 || true
-      sleep 3
-      "$ADB" exec-out screencap -p > "$OUT/29b-dynamic-settings-dark.png"
-      "$ADB" shell cmd uimode night no > "$OUT/uimode-dynamic-light-again.log" 2>&1 || true
-      sleep 3
-      "$ADB" exec-out screencap -p > "$OUT/29c-dynamic-settings-light-again.png"
-      if scroll_tap "Theme" 10; then
-        sleep 1
-        if scroll_tap "SwiftKey Dark" 10; then
-          sleep 1
-          "$ADB" shell input keyevent KEYCODE_BACK
-          sleep 1
-        fi
-      fi
-    else
-      echo "Dynamic Auto theme not found in the theme picker" >&2
-      exit 1
-    fi
-  fi
   "$ADB" shell input keyevent KEYCODE_HOME
   sleep 1
   "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
@@ -1044,8 +1003,6 @@ check_different 08-symbols-page-2.png 09-period-held.png
 if [ "$RELEASE_VARIANT" = "0" ]; then
   check_different 27-settings-dark-portrait.png 28-settings-dark-landscape.png
   check_different 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png
-  check_different 29a-dynamic-settings-light.png 29b-dynamic-settings-dark.png
-  check_different 29b-dynamic-settings-dark.png 29c-dynamic-settings-light-again.png
 fi
 fi
 
