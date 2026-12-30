@@ -998,6 +998,65 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   fi
 fi
 
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  "$ADB" shell cmd uimode night no > "$OUT/uimode-light.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-auto.log" 2>&1 || true
+  sleep 2
+  if scroll_tap "Theme" 10; then
+    sleep 1
+    if scroll_tap "SwiftKey Auto" 10; then
+      sleep 1
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      scroll_top
+      "$ADB" exec-out screencap -p > "$OUT/40-auto-settings-light.png"
+      "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-auto-kb.log" 2>&1 || true
+      for i in $(seq 1 30); do
+        IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+        if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+          break
+        fi
+        sleep 1
+      done
+      sleep 1
+      clear_text_box
+      sleep 1
+      mark_step "40-auto-light"
+      "$ADB" exec-out screencap -p > "$OUT/40-auto-light.png"
+      "$ADB" shell cmd uimode night yes > "$OUT/uimode-dark.log" 2>&1 || true
+      sleep 3
+      check_keyboard_visible "auto-dark-mode"
+      mark_step "41-auto-dark-mode"
+      "$ADB" exec-out screencap -p > "$OUT/41-auto-dark-mode.png"
+      "$ADB" shell cmd uimode night no > "$OUT/uimode-light-again.log" 2>&1 || true
+      sleep 3
+      check_keyboard_visible "auto-light-mode-again"
+      mark_step "42-auto-light-again"
+      "$ADB" exec-out screencap -p > "$OUT/42-auto-light-again.png"
+      "$ADB" shell cmd uimode night yes > "$OUT/uimode-dark-settings.log" 2>&1 || true
+      sleep 2
+      "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-auto-dark.log" 2>&1 || true
+      sleep 2
+      "$ADB" exec-out screencap -p > "$OUT/43-auto-settings-dark.png"
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      "$ADB" shell cmd uimode night no > "$OUT/uimode-light-final.log" 2>&1 || true
+      sleep 1
+      "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-dark-final.log" 2>&1 || true
+      sleep 2
+      if scroll_tap "Theme" 10; then
+        sleep 1
+        if scroll_tap "SwiftKey Dark" 10; then
+          sleep 1
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 1
+        fi
+      fi
+    fi
+  fi
+fi
+
 mark_step "END"
 
 save_logs
@@ -1084,6 +1143,8 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   check_different 30-light-shift-off.png 31-light-shift-on.png
   check_different 31-light-shift-on.png 32-light-caps-lock.png
   check_different 33-light-symbols-page-1.png 34-light-symbols-page-2.png
+  check_different 40-auto-light.png 41-auto-dark-mode.png
+  check_different 41-auto-dark-mode.png 42-auto-light-again.png
 fi
 fi
 
