@@ -864,6 +864,20 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell settings put system user_rotation 0 > "$OUT/rotation-portrait.log" 2>&1 || true
   sleep 3
   "$ADB" exec-out screencap -p > "$OUT/29-settings-dark-portrait-again.png"
+  for shot in 27-settings-dark-portrait.png 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png; do
+    if [ ! -s "$OUT/$shot" ]; then
+      echo "Missing rotation screenshot: $shot" >&2
+      exit 1
+    fi
+  done
+  if cmp -s "$OUT/27-settings-dark-portrait.png" "$OUT/28-settings-dark-landscape.png"; then
+    echo "Rotation screenshots 27 and 28 are identical" >&2
+    exit 1
+  fi
+  if cmp -s "$OUT/28-settings-dark-landscape.png" "$OUT/29-settings-dark-portrait-again.png"; then
+    echo "Rotation screenshots 28 and 29 are identical" >&2
+    exit 1
+  fi
   if [ -n "$ACCEL_ROTATION_BEFORE" ] && [ "$ACCEL_ROTATION_BEFORE" != "null" ]; then
     "$ADB" shell settings put system accelerometer_rotation "$ACCEL_ROTATION_BEFORE" > "$OUT/rotation-restore.log" 2>&1 || true
   fi
@@ -986,10 +1000,6 @@ check_different() {
     exit 1
   fi
 }
-if [ "$RELEASE_VARIANT" = "0" ]; then
-  check_different 27-settings-dark-portrait.png 28-settings-dark-landscape.png
-  check_different 28-settings-dark-landscape.png 29-settings-dark-portrait-again.png
-fi
 check_different 01-first-open-immediate.png 02-first-open-5s.png
 check_different 03-first-open-auto-shift.png 04-auto-tap-caps-lock.png
 check_different 04-auto-tap-caps-lock.png 04a-auto-tap-off.png

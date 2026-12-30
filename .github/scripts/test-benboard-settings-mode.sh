@@ -55,6 +55,13 @@ if [ -e /dev/kvm ]; then
   sudo chmod 666 /dev/kvm || true
 fi
 
+for i in $(seq 1 60); do
+  if [ "$("$ADB" devices | tail -n +2 | grep -c .)" = "0" ]; then
+    break
+  fi
+  sleep 1
+done
+
 if ! printf 'no\n' | "$AVDMANAGER" create avd -n "$AVD_NAME" -k "system-images;android-33;google_apis;x86_64" --force > "$OUT/avd-create.log" 2>&1; then
   echo "avdmanager failed to create the Android 13 AVD" >&2
   cat "$OUT/avd-create.log" >&2
