@@ -113,8 +113,17 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
         final float height = getHeight();
         final float density = getResources().getDisplayMetrics().density;
         final float radius = 7.4f * density;
+        final Integer themedTextColor = mDrawableProvider.getColor(R.styleable.Keyboard_Key_keyTextColor);
+        final SwiftKeyPopupPalette palette = SwiftKeyPopupColors.resolve(
+                mDrawableProvider.getKeyColor(),
+                mDrawableProvider.getKeyboardColor(),
+                themedTextColor != null ? themedTextColor : Color.WHITE);
+        final int popupTextColor = palette.getTextColor();
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setShader(new LinearGradient(0, 0, 0, height, 0xFF3F3F3F, 0xFF2F2F2F, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, 0, 0, height,
+                palette.getBackgroundTop(),
+                palette.getBackgroundBottom(),
+                Shader.TileMode.CLAMP));
         canvas.drawRoundRect(0, 0, width, height, radius, radius, paint);
 
         final List<Key> keys = keyboard.getSortedKeys();
@@ -129,7 +138,10 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
         final Key highlightKey = mCurrentKey != null ? mCurrentKey : defaultKey;
         if (highlightKey != null && keys.size() > 1) {
             final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            highlightPaint.setShader(new LinearGradient(0, 0, 0, height, 0xFF535353, 0xFF3F3F3F, Shader.TileMode.CLAMP));
+            highlightPaint.setShader(new LinearGradient(0, 0, 0, height,
+                    palette.getHighlightTop(),
+                    palette.getHighlightBottom(),
+                    Shader.TileMode.CLAMP));
             final float highlightInset = 2.0f * density;
             canvas.drawRoundRect(highlightKey.getX() + highlightInset, 0, highlightKey.getX() + highlightKey.getWidth() - highlightInset, height, radius, radius, highlightPaint);
         }
@@ -137,7 +149,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
         final int upperRowHeight = keyboard.getSwiftKeyUpperRowHeight();
         final float centerY = upperRowHeight * 0.575f;
         final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        textPaint.setColor(Color.WHITE);
+        textPaint.setColor(popupTextColor);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(getKeyDrawParams().mTypeface);
         textPaint.setTextSize(upperRowHeight * 0.60f);
@@ -154,7 +166,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
                     final int left = Math.round(cx - iconSize / 2.0f);
                     final int top = Math.round(centerY - iconSize / 2.0f);
                     icon.setBounds(left, top, left + iconSize, top + iconSize);
-                    icon.setTint(Color.WHITE);
+                    icon.setTint(popupTextColor);
                     icon.draw(canvas);
                     continue;
                 }
