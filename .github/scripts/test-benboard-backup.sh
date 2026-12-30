@@ -266,12 +266,16 @@ MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 wait_keyboard || fail "keyboard not visible for model repair check"
 PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || fail "keyboard process not running for model repair check"
+sleep 1
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 sleep 2
 "$ADB" shell input text "world" >/dev/null 2>&1 || true
 SUGGESTION_LOGGED=0
 for i in $(seq 1 20); do
   sleep 1
+  if [ $((i % 4)) -eq 0 ]; then
+    "$ADB" shell input text "a" >/dev/null 2>&1 || true
+  fi
   "$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
   if grep -q "process update suggestion strip" "$OUT/model-repair-logcat.txt"; then SUGGESTION_LOGGED=1; break; fi
 done
