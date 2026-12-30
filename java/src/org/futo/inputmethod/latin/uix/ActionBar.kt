@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -235,7 +236,11 @@ val suggestionStyleCandidateDescription = TextStyle(
 @Composable
 fun actionBarColor(incognito: Boolean = false): Color =
     if(incognito) {
-        Color(0xFF3A2A55)
+        if(LocalKeyboardScheme.current.keyboardSurface.luminance() > 0.5f) {
+            Color(0xFFE8DEFF)
+        } else {
+            Color(0xFF3A2A55)
+        }
     } else if(LocalInspectionMode.current) {
         LocalKeyboardScheme.current.keyboardSurface
     } else if(LocalKeyboardScheme.current.extended.advancedThemeOptions.backgroundImage != null) {
