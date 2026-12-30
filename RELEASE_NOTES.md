@@ -12,21 +12,20 @@ This is an update to benboard, an Android keyboard with a SwiftKey-style look an
 - **Whole email addresses.** When you type an email address such as `name@example.com`, benboard keeps it whole and learns it as one word. In ordinary text boxes it is offered in a side slot of the suggestion bar after three letters, and only a tap puts it in: space and punctuation leave what you typed alone. A cut-off address such as `name@example` is no longer learned or suggested.
 - **@names.** A name typed after `@` is learned whole and offered in the side slot after three letters. Only a tap puts it in.
 - **Addresses from your SwiftKey files.** Whole email addresses in `vocabulary.txt` and `dynamic.lm` are imported with your other words and offered the same way. An address has to be a whole entry in the file.
-- **Emoji you pick.** Pick the same emoji after a word twice and benboard offers it beside that word in the suggestion bar. Only a tap puts it in. It stays on your phone, is included in backups and is cleared with **Personalized suggestions**.
+- **Emoji you pick.** Pick the same emoji after a word twice and benboard offers it beside that word in the suggestion bar. Only a tap puts it in. It stays on your phone, is included in backups, and is cleared when you turn off **Personalized suggestions**.
 - **SwiftKey Light and SwiftKey Auto themes.** SwiftKey Light is a light version of the default look. SwiftKey Auto uses SwiftKey Light in light mode and SwiftKey Dark in dark mode, and changes when the phone's mode changes. Pick them in **Settings > Theme**. SwiftKey Dark is still the default.
 
 ## What's fixed
 
-- **Addresses with common starts.** An address that begins like a common word or name is now offered too.
-- **Settings after you turn the phone.** The clock and icons at the top of Settings stay readable. Settings also changes colour with a theme that follows your phone.
+- **Settings after you turn the phone.** With a dark theme on a phone in light mode, the clock and icons at the top of Settings could turn dark and become hard to read. They now stay readable. Settings also changes color right away with a theme that follows your phone.
 - **Import counts that add up.** Words found in both SwiftKey files now have their own count instead of being called already in your dictionary.
 - **A finished import stays finished.** A very fast import could leave the screen on "Adding phrases…" after the import had finished. If that happened to you in 1.1 or 1.1.1, your phrases were most likely already saved.
 
 ### About email addresses and @names
 
-Addresses are kept on your phone, with nothing learned in password boxes. In ordinary text boxes, benboard adds a space after a full stop, so an address with a dot before the @, such as `first.last@example.com`, is split and not learned. It is learned when you type it in an email box or import it. An address typed straight after a full stop and a space is not learned.
+Addresses and @names are kept on your phone, with nothing learned in password boxes. In ordinary text boxes, benboard adds a space after a full stop, so an address with a dot before the @, such as `first.last@example.com`, is split and not learned. It is learned when you type it in an email box or import it. An address typed straight after a full stop and a space is not learned.
 
-A name after `@` can have letters and digits. Names with an underscore or a hyphen in them, and names followed straight away by punctuation, are not learned. Web addresses such as `example.com` are still not learned as a whole.
+A name after `@` can have letters and digits. Names with an underscore, a hyphen or a dot in them, and names followed straight away by punctuation, are not learned. Web addresses such as `example.com` are still not learned as a whole.
 
 ### Importing your files
 
