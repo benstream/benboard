@@ -71,6 +71,7 @@ import org.futo.inputmethod.latin.uix.HiddenKeysSetting
 import org.futo.inputmethod.latin.uix.KeyBordersSetting
 import org.futo.inputmethod.latin.uix.KeyHintsSetting
 import org.futo.inputmethod.latin.uix.KeyboardColorScheme
+import org.futo.inputmethod.latin.uix.LearnedEmojiStore
 import org.futo.inputmethod.latin.uix.SUGGESTION_BLACKLIST
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.THEME_KEY
@@ -868,13 +869,16 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
         }
     }
 
-    fun rememberEmojiSuggestion(suggestion: SuggestedWordInfo) {
+    fun rememberEmojiSuggestion(suggestion: SuggestedWordInfo, textBefore: CharSequence?) {
         if(suggestion.mKindAndFlags == SuggestedWordInfo.KIND_EMOJI_SUGGESTION) {
             lifecycleScope.launch {
                 withContext(Dispatchers.Default) {
                     useEmoji(suggestion.mWord)
                 }
             }
+            LearnedEmojiStore.rememberTextBefore(
+                this, textBefore, suggestion.mWord, getBaseInputEditorInfo(), lifecycleScope
+            )
         }
     }
 

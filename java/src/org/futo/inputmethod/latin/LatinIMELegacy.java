@@ -48,6 +48,7 @@ import android.view.ViewGroup.LayoutParams;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodSubtype;
 
 import androidx.annotation.NonNull;
@@ -821,13 +822,18 @@ public class LatinIMELegacy implements KeyboardActionListener,
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        final boolean isEmojiSuggestion = suggestionInfo.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION);
+        final InputConnection connection = getLatinIME().getBaseInputConnection();
+        final CharSequence textBefore = isEmojiSuggestion && connection != null
+                ? connection.getTextBeforeCursor(64, 0)
+                : null;
         final Event event = Event.createSuggestionPickedEvent(suggestionInfo);
         mImeManager.getActiveIME(
                 mSettings.getCurrent()
         ).onEvent(event);
 
-        if(suggestionInfo.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION)) {
-            getLatinIME().rememberEmojiSuggestion(suggestionInfo);
+        if(isEmojiSuggestion) {
+            getLatinIME().rememberEmojiSuggestion(suggestionInfo, textBefore);
         }
     }
 
