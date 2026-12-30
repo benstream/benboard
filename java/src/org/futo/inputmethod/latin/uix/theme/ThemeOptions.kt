@@ -27,6 +27,7 @@ import org.futo.inputmethod.latin.uix.theme.presets.Sunflower
 import org.futo.inputmethod.latin.uix.theme.presets.VoiceInputTheme
 import org.futo.inputmethod.latin.uix.theme.presets.DevTheme
 import org.futo.inputmethod.latin.uix.theme.presets.HighContrastYellow
+import org.futo.inputmethod.latin.uix.theme.presets.SwiftKeyAuto
 import org.futo.inputmethod.latin.uix.theme.presets.SwiftKeyDark
 import org.futo.inputmethod.latin.uix.theme.presets.SwiftKeyLight
 
@@ -41,6 +42,7 @@ data class ThemeOption(
 val ThemeOptions = mapOf(
     SwiftKeyDark.key to SwiftKeyDark,
     SwiftKeyLight.key to SwiftKeyLight,
+    SwiftKeyAuto.key to SwiftKeyAuto,
     DefaultDarkScheme.key to DefaultDarkScheme,
     DefaultLightScheme.key to DefaultLightScheme,
 
