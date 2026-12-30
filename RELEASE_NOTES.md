@@ -17,6 +17,7 @@ This is an update to benboard, an Android keyboard with a SwiftKey-style look an
 
 ## What's fixed
 
+- **A crash when the prediction file was cut short.** benboard could keep crashing if its word prediction file was cut short (for example, by stopping benboard during its first copy). This version repairs the file by itself, so there's nothing to reinstall.
 - **Settings after you turn the phone.** With a dark theme on a phone in light mode, the clock and icons at the top of Settings could turn dark and become hard to read. They now stay readable. Settings also changes color right away with a theme that follows your phone.
 - **Import counts that add up.** Words found in both SwiftKey files now have their own count instead of being called already in your dictionary.
 - **A finished import stays finished.** A very fast import could leave the screen on "Adding phrases…" after the import had finished. If that happened to you in 1.1 or 1.1.1, your phrases were most likely already saved.
