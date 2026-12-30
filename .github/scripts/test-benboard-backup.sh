@@ -266,6 +266,14 @@ MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 wait_keyboard || fail "keyboard not visible for model repair check"
 PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || fail "keyboard process not running for model repair check"
+"$ADB" shell input text "hello" >/dev/null 2>&1 || true
+sleep 2
+"$ADB" shell input text "world" >/dev/null 2>&1 || true
+sleep 2
+"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+enable_ime
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair2.log" 2>&1 || true
+wait_keyboard || fail "keyboard not visible after model repair restart"
 sleep 1
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 sleep 2
