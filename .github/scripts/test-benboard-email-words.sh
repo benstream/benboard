@@ -224,7 +224,7 @@ scroll_tap() {
 
 scroll_find() {
   local text="$1"
-  for i in $(seq 1 8); do
+  for i in $(seq 1 20); do
     if python3 "$UI" has "$text" 2; then
       return 0
     fi
@@ -331,7 +331,7 @@ key_x() {
   case "$1" in
     q) echo 62;; w) echo 206;; e) echo 350;; r) echo 494;; t) echo 638;; y) echo 782;; u) echo 926;; i) echo 1070;; o) echo 1214;; p) echo 1358;;
     a) echo 134;; s) echo 278;; d) echo 422;; f) echo 566;; g) echo 710;; h) echo 854;; j) echo 998;; k) echo 1142;; l) echo 1286;;
-    z) echo 274;; x) echo 434;; c) echo 594;; v) echo 754;; b) echo 914;; n) echo 1074;; m) echo 1234;;
+    z) echo 288;; x) echo 432;; c) echo 576;; v) echo 720;; b) echo 864;; n) echo 1008;; m) echo 1152;;
   esac
 }
 
@@ -576,6 +576,14 @@ sleep 0.5
 BEFORE_I=$(read_text_box)
 echo "before remembered address, i: [$BEFORE_I]"
 clear_text_box
+type_word "hi"
+press_space
+type_word "anna"
+press_space
+sleep 0.5
+BEFORE_ANNA=$(read_text_box)
+echo "before remembered address, anna: [$BEFORE_ANNA]"
+clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
@@ -679,47 +687,99 @@ clear_text_box
 sleep 1
 
 # 5. Email address field on the dev text edit screen.
-"$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
-sleep 2
-EMAIL_COORDS=$(python3 "$UI" wait "email address done" 20) || fail "email address field not found"
-echo "email field coords: $EMAIL_COORDS"
-"$ADB" shell input tap $EMAIL_COORDS
-wait_keyboard || fail "keyboard not visible for email field"
-sleep 1
+open_dev_text_edit() {
+  "$ADB" shell am start -S -W -n "$SETTINGS" --es navDest devtextedit > "$OUT/start-devtextedit.log" 2>&1 || true
+  sleep 2
+}
+
+focus_email_box() {
+  local expected="$1" label="$2" coords cx cy focused
+  if [ -n "$expected" ]; then
+    coords=$(python3 "$UI" wait_exact "$expected" 10) || fail "$label: email box with [$expected] not found"
+  else
+    coords=$(python3 "$UI" wait "email address done" 10) || fail "$label: email box hint not found"
+  fi
+  "$ADB" shell input tap $coords
+  wait_keyboard || fail "$label: keyboard not visible for email field"
+  sleep 0.5
+  focused=$(read_focused_text_box)
+  if [ -n "$expected" ]; then
+    [ "$focused" = "$expected" ] || fail "$label: focused box shows [$focused], expected email [$expected]"
+  else
+    case "$focused" in
+      ""|"email address done") ;;
+      *) fail "$label: focused box shows [$focused], not the empty email box" ;;
+    esac
+  fi
+}
+
+ANNA_EMAIL="anna.quill@example.com"
+open_dev_text_edit
+focus_email_box "" "email-start"
 clear_text_box
-type_email_parts "examplename" "example" "com"
+type_word "anna"
+tap_period
+type_word "quill"
+tap_at
+type_word "example"
+tap_period
+type_word "com"
 sleep 1
 EMAIL_TYPED=$(read_focused_text_box)
 echo "email typed address: [$EMAIL_TYPED]"
-printf '%s' "$EMAIL_TYPED" | grep -Fq "examplename@example.com" || fail "email address not typed: [$EMAIL_TYPED]"
+[ "$EMAIL_TYPED" = "$ANNA_EMAIL" ] || fail "email address not typed exactly: [$EMAIL_TYPED]"
 screenshot "03-email-typed-address"
 # Press the Done key so the email is remembered when input finishes.
 "$ADB" shell input tap 1332 3028
-sleep 2
-"$ADB" shell input tap $EMAIL_COORDS
-wait_keyboard || fail "keyboard not visible for email field"
-sleep 0.5
-clear_text_box
-type_word "examplen"
-sleep 2
-screenshot "04-email-suggest-after-address"
+sleep 8
+focus_email_box "$ANNA_EMAIL" "email-after-done"
 EMAIL_SLOT_FOUND=0
 for slot in 1 2 3; do
-  "$ADB" shell input tap $EMAIL_COORDS
-  wait_keyboard || fail "keyboard not visible for email field"
-  sleep 0.5
   clear_text_box
-  sleep 0.3
-  type_word "examplen"
-  sleep 1.5
-  "$ADB" shell input tap "$( [ "$slot" = 1 ] && echo 300 || ([ "$slot" = 2 ] && echo 720 || echo 1140))" 2160
+  focus_email_box "" "email-before-slot$slot"
+  type_word "anna"
+  sleep 2
+  screenshot "04-email-suggest-anna-slot$slot"
+  tap_suggestion_slot "$slot"
   sleep 0.8
   TEXT=$(read_focused_text_box)
-  echo "email slot $slot after examplen: [$TEXT]"
-  printf '%s' "$TEXT" | grep -Fq "examplename@example.com" && EMAIL_SLOT_FOUND=1
+  echo "email slot $slot after anna: [$TEXT]"
+  if printf '%s' "$TEXT" | grep -Fq "$ANNA_EMAIL"; then
+    [ "$TEXT" = "$ANNA_EMAIL" ] || fail "email tap inserted [$TEXT], expected exactly [$ANNA_EMAIL]"
+    EMAIL_SLOT_FOUND=1
+    screenshot "04a-email-tapped-whole-address"
+    break
+  fi
 done
 [ "$EMAIL_SLOT_FOUND" = "1" ] || fail "whole email not offered in the email field"
 clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 5b. The address learned in the email box is offered in an ordinary text box too.
+open_text_box
+check_side_email "hi anna" "$ANNA_EMAIL" "email-box-address-in-normal"
+check_side_email "hi ann" "$ANNA_EMAIL" "email-box-address-in-normal-3"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# 5c. In the email box, pressing space keeps the typed letters.
+open_dev_text_edit
+focus_email_box "" "email-space-start"
+clear_text_box
+type_word "anna"
+sleep 2
+screenshot "04b-email-before-space"
+press_space
+sleep 0.5
+EMAIL_SPACE_TEXT=$(read_focused_text_box)
+echo "email after space with anna: [$EMAIL_SPACE_TEXT]"
+printf '%s' "$EMAIL_SPACE_TEXT" | grep -Fq "anna" || fail "typed letters lost after space in email box: [$EMAIL_SPACE_TEXT]"
+if printf '%s' "$EMAIL_SPACE_TEXT" | grep -Fq "$ANNA_EMAIL"; then
+  fail "pressing space inserted the email address in the email box: [$EMAIL_SPACE_TEXT]"
+fi
+screenshot "04c-email-after-space-keeps-typed"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
@@ -752,6 +812,15 @@ sleep 0.5
 AFTER_I=$(read_text_box)
 echo "after remembered address, i: [$AFTER_I]"
 [ "$AFTER_I" = "$BEFORE_I" ] || fail "autocorrect of i changed: before [$BEFORE_I], after [$AFTER_I]"
+clear_text_box
+type_word "hi"
+press_space
+type_word "anna"
+press_space
+sleep 0.5
+AFTER_ANNA=$(read_text_box)
+echo "after remembered address, anna: [$AFTER_ANNA]"
+[ "$AFTER_ANNA" = "$BEFORE_ANNA" ] || fail "autocorrect of anna changed: before [$BEFORE_ANNA], after [$AFTER_ANNA]"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -848,7 +917,9 @@ import sys
 
 out = sys.argv[1]
 with open(os.path.join(out, "vocabulary.txt"), "w", encoding="utf-8") as f:
-    f.write("examplename@example.com\nzqxvocabword\n")
+    f.write("examplename@example.com\nzqxvocabword\nimp.common@example.com\n")
+    for i in range(1, 61):
+        f.write(f"impword{i:02d}\n")
 
 u = lambda n: struct.pack("<I", n)
 
@@ -900,35 +971,66 @@ for f in vocabulary.txt dynamic.lm; do
 done
 sleep 1
 open_import_activity "file://$APP_FILES/vocabulary.txt" "file://$APP_FILES/dynamic.lm"
-python3 "$UI" has_text "Found 2 lines in this file." 20 || fail "vocabulary line count not shown"
-python3 "$UI" has_text "2 usable words." 5 || fail "vocabulary usable word count not shown"
+python3 "$UI" has_text "Found 63 lines in this file." 20 || fail "vocabulary line count not shown"
+python3 "$UI" has_text "63 usable words." 5 || fail "vocabulary usable word count not shown"
 python3 "$UI" has_text "Found 75 words in dynamic.lm." 5 || fail "dynamic word count not shown"
 python3 "$UI" has_text "Left out 74 built-in starter words." 5 || fail "starter words count not shown"
-python3 "$UI" has_text "Add 3 words" 5 || fail "add 3 words button not shown"
+python3 "$UI" has_text "Add 64 words" 5 || fail "add words button not shown"
 screenshot "06-import-confirm"
-tap_text "Add 3 words" 10 || fail "confirm button not found"
-python3 "$UI" has_text "Added 3 words." 30 || fail "added word count not shown"
+tap_text "Add 64 words" 10 || fail "confirm button not found"
+python3 "$UI" has_text "Added 64 words." 30 || fail "added word count not shown"
 screenshot "07-import-done"
 tap_exact "Done" 10 || fail "Done button not found"
 sleep 1
 open_personal_dictionary
 python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown"
-python3 "$UI" has "3 words" 5 || fail "personal dictionary word count not shown"
+python3 "$UI" has "64 words" 5 || fail "personal dictionary word count not shown"
 tap_text "English (United States)" 10 || fail "language row not found"
 sleep 1
-python3 "$UI" has "examplename@example.com" 10 || fail "vocabulary email not in personal dictionary"
-python3 "$UI" has "zqxdyn@example.com" 5 || fail "dynamic.lm email not in personal dictionary"
+scroll_find "examplename@example.com" || fail "vocabulary email not in personal dictionary"
+scroll_find "imp.common@example.com" || fail "imported common email not in personal dictionary"
+scroll_find "zqxdyn@example.com" || fail "dynamic.lm email not in personal dictionary"
 screenshot "08-imported-emails-in-dictionary"
-"$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-sleep 2
 open_text_box
+check_side_email "hi imp" "imp.common@example.com" "imported-email-common"
 clear_text_box
-type_word "hi"
-press_space
-type_word "zqxdyn"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+# Undo the import and confirm the imported address is gone again.
+open_personal_dictionary
+python3 "$UI" has "Remove imported SwiftKey words and phrases" 5 || fail "remove menu not shown before undo"
+tap_text "Remove imported SwiftKey words and phrases" 10 || fail "remove imported menu not found"
+sleep 1
+tap_exact "Remove" 10 || fail "remove confirmation button not found"
 sleep 2
-screenshot "09-imported-email-side-slot"
-check_side_email "hi zqxdyn" "zqxdyn@example.com" "imported-email"
+if python3 "$UI" has "Remove imported SwiftKey words and phrases" 3; then
+  fail "remove imported menu still shown after undo"
+fi
+open_text_box
+assert_no_completion_slot_any "hi imp" "imp.common@example.com" "imported-email-common-removed"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+# A removed address must stay out of the side slot.
+# First make sure the learned address is still offered before blocking it.
+open_text_box
+check_side_email "hi anna" "$ANNA_EMAIL" "before-blacklist"
+clear_text_box
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+open_settings_home
+tap_text "Text Prediction" 10 || fail "Text Prediction not found for blacklist"
+scroll_tap "Word Blacklist" || fail "Word Blacklist not found"
+tap_text "Add to blacklist" 10 || fail "Blacklist add field not found"
+"$ADB" shell input text "anna.quill@example.com"
+sleep 1
+BLACKLIST_ADD=$(python3 "$UI" wait_right "Add to blacklist" 10) || fail "Blacklist add button not found"
+"$ADB" shell input tap $BLACKLIST_ADD
+sleep 1
+open_text_box
+assert_no_completion_slot_any "hi anna" "$ANNA_EMAIL" "removed-address"
 clear_text_box
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
