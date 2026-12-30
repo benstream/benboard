@@ -239,13 +239,23 @@ enable_ime
 warmup_keyboard
 
 # 1b. A short base model file is replaced and does not crash the keyboard.
+launch_keyboard_model_check() {
+  local log="$1"
+  for attempt in 1 2 3 4; do
+    "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$log" 2>&1 || true
+    if wait_keyboard; then return 0; fi
+    enable_ime
+    "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+    sleep 2
+  done
+  return 1
+}
 "$ADB" root > "$OUT/model-repair-root.log" 2>&1 || true
 sleep 2
 MODEL_PATH="/data/data/$PACKAGE/files/transformer-models/ml4_q6_k.gguf"
 FULL_MODEL_SIZE=30662880
 CUT_MODEL_SIZE=20029440
-"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair-init.log" 2>&1 || true
-wait_keyboard || fail "keyboard not visible before model repair check"
+launch_keyboard_model_check "$OUT/start-model-repair-init.log" || fail "keyboard not visible before model repair check"
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 for i in $(seq 1 30); do
   MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
@@ -262,14 +272,7 @@ enable_ime
 MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 [ "$MODEL_SIZE" = "$CUT_MODEL_SIZE" ] || fail "model file is not at the cut size after truncate: $MODEL_SIZE"
 "$ADB" logcat -c || true
-"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair.log" 2>&1 || true
-if ! wait_keyboard; then
-  enable_ime
-  "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-  sleep 1
-  "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair.log" 2>&1 || true
-  wait_keyboard || fail "keyboard not visible for model repair check"
-fi
+launch_keyboard_model_check "$OUT/start-model-repair.log" || fail "keyboard not visible for model repair check"
 PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || fail "keyboard process not running for model repair check"
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
@@ -278,8 +281,7 @@ sleep 2
 sleep 2
 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 enable_ime
-"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-model-repair2.log" 2>&1 || true
-wait_keyboard || fail "keyboard not visible after model repair restart"
+launch_keyboard_model_check "$OUT/start-model-repair2.log" || fail "keyboard not visible after model repair restart"
 sleep 1
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 sleep 2
