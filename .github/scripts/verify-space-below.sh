@@ -301,6 +301,8 @@ save_failure() {
   "$ADB" logcat -d -v threadtime > "$OUT/failure-$label-logcat.txt" 2>&1 || true
   "$ADB" exec-out screencap -p > "$OUT/failure-$label.png" 2>/dev/null || true
   "$ADB" shell dumpsys input_method > "$OUT/failure-$label-input_method.txt" 2>&1 || true
+  "$ADB" shell dumpsys activity activities > "$OUT/failure-$label-activities.txt" 2>&1 || true
+  "$ADB" shell dumpsys window > "$OUT/failure-$label-window.txt" 2>&1 || true
   "$ADB" shell uiautomator dump /sdcard/failure-window.xml >/dev/null 2>&1 || true
   "$ADB" shell cat /sdcard/failure-window.xml > "$OUT/failure-$label-window.xml" 2>&1 || true
 }
