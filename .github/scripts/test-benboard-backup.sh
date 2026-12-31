@@ -302,7 +302,7 @@ sleep 2
 sleep 2
 "$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
 if grep -q 'Fatal signal' "$OUT/model-repair-logcat.txt"; then fail "Fatal signal after short model file"; fi
-FINAL_MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '')
+FINAL_MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 [ "$FINAL_MODEL_SIZE" = "$FULL_MODEL_SIZE" ] || fail "model file not restored to full size: $FINAL_MODEL_SIZE"
 [ "$SUGGESTION_LOGGED" = "1" ] || fail "suggestion strip was not processed after model repair"
 echo "short model file replaced: size $FINAL_MODEL_SIZE, suggestion strip processed, no crash"
