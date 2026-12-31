@@ -282,19 +282,25 @@ sleep 2
 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 enable_ime
 launch_keyboard_model_check "$OUT/start-model-repair2.log" || fail "keyboard not visible after model repair restart"
-sleep 1
+STRIP_START=$(date +%s.%N)
+SUGGESTION_LOGGED=0
+for i in $(seq 1 60); do
+  "$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
+  if grep -q "process update suggestion strip" "$OUT/model-repair-logcat.txt"; then SUGGESTION_LOGGED=1; break; fi
+  sleep 1
+done
+STRIP_END=$(date +%s.%N)
+STRIP_WAIT=$(awk "BEGIN{print ($STRIP_END-$STRIP_START)}")
+if [ "$SUGGESTION_LOGGED" = "1" ]; then
+  echo "suggestion strip appeared ${STRIP_WAIT}s after opening the keyboard"
+else
+  echo "suggestion strip did not appear in ${STRIP_WAIT}s"
+fi
 "$ADB" shell input text "hello" >/dev/null 2>&1 || true
 sleep 2
 "$ADB" shell input text "world" >/dev/null 2>&1 || true
-SUGGESTION_LOGGED=0
-for i in $(seq 1 20); do
-  sleep 1
-  if [ $((i % 4)) -eq 0 ]; then
-    "$ADB" shell input text "a" >/dev/null 2>&1 || true
-  fi
-  "$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
-  if grep -q "process update suggestion strip" "$OUT/model-repair-logcat.txt"; then SUGGESTION_LOGGED=1; break; fi
-done
+sleep 2
+"$ADB" logcat -d -v threadtime > "$OUT/model-repair-logcat.txt" 2>&1 || true
 if grep -q 'Fatal signal' "$OUT/model-repair-logcat.txt"; then fail "Fatal signal after short model file"; fi
 FINAL_MODEL_SIZE=$("$ADB" shell stat -c %s "$MODEL_PATH" 2>/dev/null | tr -d '\r')
 [ "$FINAL_MODEL_SIZE" = "$FULL_MODEL_SIZE" ] || fail "model file not restored to full size: $FINAL_MODEL_SIZE"
